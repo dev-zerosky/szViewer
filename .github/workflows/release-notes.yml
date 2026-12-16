@@ -1,0 +1,30 @@
+name: Update release notes
+on:
+  push:
+    branches: [main]
+    paths: ['.github/release-notes/v*.md']
+permissions:
+  contents: write
+jobs:
+  notes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: node scripts/check-release.cjs
+      - name: Update only the body of existing releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          git diff --name-only --diff-filter=AM "$BEFORE" "$GITHUB_SHA" -- '.github/release-notes/*.md' |
+          while IFS= read -r file; do
+            tag=$(basename "$file" .md)
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            test -s "$file"
+            id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id)
+            jq -Rs '{body: .}' "$file" | gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --input - --silent
+          done
