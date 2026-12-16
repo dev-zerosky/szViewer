@@ -2,14 +2,37 @@ name: Windows Velopack release
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['.github/release-tag']
+concurrency:
+  group: windows-release
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-latest
+    outputs:
+      tag: ${{ steps.target.outputs.tag }}
+      version: ${{ steps.version.outputs.number }}
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
+      - name: Resolve the release tag
+        id: target
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME } else { (Get-Content .github/release-tag -Raw).Trim() }
+          if ($tag -cnotmatch '^v\d+\.\d+\.\d+$') { throw 'Invalid release tag' }
+          $published = gh release list --limit 100 --json tagName --jq '.[].tagName'
+          if ($LASTEXITCODE -or $published -contains $tag) { throw 'Cannot confirm unpublished release' }
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ steps.target.outputs.tag }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -20,7 +43,7 @@ jobs:
         shell: pwsh
         run: |
           $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
-          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") { throw 'Invalid release tag' }
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or '${{ steps.target.outputs.tag }}' -cne "v$version") { throw 'Invalid release tag' }
           "number=$version" >> $env:GITHUB_OUTPUT
       - uses: actions/setup-dotnet@v4
         with:
@@ -39,7 +62,7 @@ jobs:
             $files = gh release view $previous --json assets --jq '.assets[].name'
             if ($LASTEXITCODE) { throw 'Cannot inspect previous release' }
             if ($files -contains 'releases.win.json') {
-              $dir = "dist/velopack/$($env:GITHUB_REF_NAME.Substring(1))"
+              $dir = "dist/velopack/${{ steps.version.outputs.number }}"
               gh release download $previous --pattern '*-full.nupkg' --dir $dir
             }
           }
@@ -69,12 +92,12 @@ jobs:
           sudo apt-get install -y clamav
           sudo systemctl stop clamav-freshclam
           sudo freshclam
-          cd "artifacts/${GITHUB_REF_NAME#v}"
+          cd "artifacts/${{ needs.build.outputs.version }}"
           test -s szViewerSetup.exe
           test -s releases.win.json
           clamscan --max-filesize=512M --max-scansize=1024M --recursive .
   release:
-    needs: scan
+    needs: [build, scan]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -88,5 +111,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
-          cd "artifacts/${GITHUB_REF_NAME#v}"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg
+          cd "artifacts/${{ needs.build.outputs.version }}"
+          gh release create "${{ needs.build.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg
