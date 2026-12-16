@@ -121,4 +121,4 @@ jobs:
         run: |
           set -eu
           cd "artifacts/${{ needs.build.outputs.version }}"
-          gh release create "${{ needs.build.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file release-notes.md szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg
+          gh release create "${{ needs.build.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --verify-tag --title "szViewer ${{ needs.build.outputs.version }}" --notes-file release-notes.md szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg

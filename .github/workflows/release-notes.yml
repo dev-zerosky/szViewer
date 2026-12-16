@@ -2,7 +2,7 @@ name: Update release notes
 on:
   push:
     branches: [main]
-    paths: ['.github/release-notes/v*.md']
+    paths: ['.github/release-notes/v*.md', '.github/workflows/release-notes.yml']
 permissions:
   contents: write
 jobs:
@@ -14,7 +14,18 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - run: node scripts/check-release.cjs
-      - name: Update only the body of existing releases
+      - name: Sync the latest release title when the naming rule changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          if ! git diff --quiet "$BEFORE" "$GITHUB_SHA" -- .github/workflows/release-notes.yml; then
+            tag=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            gh release edit "$tag" --title "szViewer ${tag#v}"
+          fi
+      - name: Update titles and changed release notes
         env:
           GH_TOKEN: ${{ github.token }}
           BEFORE: ${{ github.event.before }}
@@ -26,5 +37,5 @@ jobs:
             [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
             test -s "$file"
             id=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id)
-            jq -Rs '{body: .}' "$file" | gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --input - --silent
+            jq -Rs --arg title "szViewer ${tag#v}" '{name: $title, body: .}' "$file" | gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$id" --input - --silent
           done
