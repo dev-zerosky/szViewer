@@ -52,7 +52,7 @@ jobs:
       - name: Check release privacy before building
         run: node scripts/check-release.cjs
       - run: npm ci
-      - run: node --test tests/associations.test.cjs
+      - run: node --test tests/associations.test.cjs tests/release-notes.test.cjs
       - run: npm run setup:vpk
       - name: Fetch previous stable package for delta updates
         shell: pwsh
@@ -61,6 +61,8 @@ jobs:
         run: |
           $previous = gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty'
           if ($LASTEXITCODE) { throw 'Cannot list releases' }
+          node scripts/release-notes.cjs "${{ steps.target.outputs.tag }}" "$previous"
+          if ($LASTEXITCODE) { throw 'Cannot generate release notes' }
           if ($previous) {
             $files = gh release view $previous --json assets --jq '.assets[].name'
             if ($LASTEXITCODE) { throw 'Cannot inspect previous release' }
@@ -70,11 +72,14 @@ jobs:
             }
           }
       - run: npm run dist:win
+      - name: Include bilingual notes in the scanned build
+        run: Copy-Item release-notes.md dist/velopack/${{ steps.version.outputs.number }}/release-notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: velopack
           path: |
             dist/velopack/*/szViewerSetup.exe
+            dist/velopack/*/release-notes.md
             dist/velopack/*/releases.win.json
             dist/velopack/*/assets.win.json
             dist/velopack/*/RELEASES
@@ -98,6 +103,7 @@ jobs:
           cd "artifacts/${{ needs.build.outputs.version }}"
           test -s szViewerSetup.exe
           test -s releases.win.json
+          test -s release-notes.md
           clamscan --max-filesize=512M --max-scansize=1024M --recursive .
   release:
     needs: [build, scan]
@@ -115,4 +121,4 @@ jobs:
         run: |
           set -eu
           cd "artifacts/${{ needs.build.outputs.version }}"
-          gh release create "${{ needs.build.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg
+          gh release create "${{ needs.build.outputs.tag }}" --repo "$GITHUB_REPOSITORY" --verify-tag --notes-file release-notes.md szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg
