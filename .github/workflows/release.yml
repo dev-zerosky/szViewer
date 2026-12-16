@@ -34,6 +34,7 @@ jobs:
         with:
           ref: refs/tags/${{ steps.target.outputs.tag }}
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -48,6 +49,8 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      - name: Check release privacy before building
+        run: node scripts/check-release.cjs
       - run: npm ci
       - run: node --test tests/associations.test.cjs
       - run: npm run setup:vpk
