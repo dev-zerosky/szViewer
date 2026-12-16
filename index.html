@@ -1,0 +1,27 @@
+<!doctype html><html lang="ko"><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' picture:; style-src 'self' 'unsafe-inline'">
+<title>szViewer</title><link rel="stylesheet" href="style.css">
+<body>
+<header><b><img src="assets/szViewer.png" width="23" height="23" alt="">szViewer</b><span id="title"></span><button id="help" data-icon="circle-help"></button><button id="min" data-icon="minus"></button><button id="max" data-icon="square"></button><button id="exit" data-icon="x"></button></header>
+<main><section>
+<div id="welcome">
+<svg viewBox="0 0 240 150" width="236" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#393278"/><stop offset="1" stop-color="#cfa1ff"/></linearGradient><clipPath id="frame"><rect x="43" y="22" width="154" height="108" rx="16"/></clipPath></defs>
+<rect x="43" y="22" width="154" height="108" rx="16" transform="rotate(-12 120 76)" fill="#29263e" stroke="#524a79"/>
+<g clip-path="url(#frame)"><path fill="url(#sky)" d="M43 22h154v108H43z"/><circle cx="150" cy="58" r="17" fill="#fff0d8"/>
+<path fill="#7561c4" d="M43 98L84 54 123 94 158 71 197 99V130H43"/>
+<path fill="#443989" d="M43 78L97 107 136 86 158 98 197 62V130H43"/>
+<path fill="#241f51" d="M43 116Q89 80 137 108T197 91V130H43"/>
+<path fill="#a69aff" d="M100 130Q169 114 117 104Q109 101 132 99Q122 101 127 103Q189 117 146 130"/>
+</g><path fill="#dbd2ff" d="M207 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM22 80l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><g fill="white"><circle cx="74" cy="42" r="1.4"/><circle cx="108" cy="59" r="1"/><circle cx="120" cy="37" r="1.5"/></g></svg>
+<h1></h1><p></p>
+<div class="buttons"><button id="open" data-icon="image-plus"></button><button id="folder" data-icon="folder-open"></button></div></div>
+<img id="photo" draggable="false" hidden><output hidden></output></section>
+<aside hidden><div id="grip"></div><div class="row"><span id="listTitle"></span><span id="count"></span><button id="hide" data-icon="x"></button></div><label><input type="checkbox" checked> <span id="autoLabel"></span></label><div id="list"></div></aside></main>
+<footer>
+<div><button id="browse" data-icon="folder-open"></button><span id="pos">0 / 0</span><span id="size"></span></div>
+<div><button id="prev" data-icon="skip-back"></button><button id="play" data-icon="play"></button><button id="next" data-icon="skip-forward"></button></div>
+<div><button id="out" data-icon="minus"></button><button id="actual">100%</button><button id="in" data-icon="plus"></button><button id="fit" data-icon="scan"></button><button id="rotate" data-icon="rotate-cw"></button><i></i><button id="full" data-icon="maximize"></button><button id="panel" data-icon="list"></button></div>
+</footer>
+<dialog><h2></h2><div id="shortcuts"></div><button id="ok"></button></dialog>
+<script src="viewer.js"></script></body></html>

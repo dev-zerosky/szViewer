@@ -1,0 +1,92 @@
+name: Windows Velopack release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Match stable tag to package version
+        id: version
+        shell: pwsh
+        run: |
+          $version = (Get-Content package.json -Raw | ConvertFrom-Json).version
+          if ($version -notmatch '^\d+\.\d+\.\d+$' -or $env:GITHUB_REF_NAME -cne "v$version") { throw 'Invalid release tag' }
+          "number=$version" >> $env:GITHUB_OUTPUT
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: npm ci
+      - run: node --test tests/associations.test.cjs
+      - run: npm run setup:vpk
+      - name: Fetch previous stable package for delta updates
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $previous = gh release list --exclude-drafts --exclude-pre-releases --limit 1 --json tagName --jq '.[0].tagName // empty'
+          if ($LASTEXITCODE) { throw 'Cannot list releases' }
+          if ($previous) {
+            $files = gh release view $previous --json assets --jq '.assets[].name'
+            if ($LASTEXITCODE) { throw 'Cannot inspect previous release' }
+            if ($files -contains 'releases.win.json') {
+              $dir = "dist/velopack/$($env:GITHUB_REF_NAME.Substring(1))"
+              gh release download $previous --pattern '*-full.nupkg' --dir $dir
+            }
+          }
+      - run: npm run dist:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: velopack
+          path: |
+            dist/velopack/*/szViewerSetup.exe
+            dist/velopack/*/releases.win.json
+            dist/velopack/*/assets.win.json
+            dist/velopack/*/RELEASES
+            dist/velopack/*/*-${{ steps.version.outputs.number }}-*.nupkg
+          if-no-files-found: error
+  scan:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: velopack
+          path: artifacts
+      - name: Scan release files with ClamAV
+        run: |
+          set -eu
+          sudo apt-get update -qq
+          sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam
+          sudo freshclam
+          cd "artifacts/${GITHUB_REF_NAME#v}"
+          test -s szViewerSetup.exe
+          test -s releases.win.json
+          clamscan --max-filesize=512M --max-scansize=1024M --recursive .
+  release:
+    needs: scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: velopack
+          path: artifacts
+      - name: Publish installer and Windows update feed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          cd "artifacts/${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes szViewerSetup.exe releases.win.json assets.win.json RELEASES *.nupkg

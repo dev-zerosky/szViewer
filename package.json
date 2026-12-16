@@ -1,0 +1,46 @@
+{
+  "name": "szviewer",
+  "productName": "szViewer",
+  "author": "dev-zerosky",
+  "description": "Image viewer for Windows",
+  "repository": "https://github.com/dev-zerosky/szViewer.git",
+  "version": "0.1.3",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win dir --x64 --publish never && node scripts/installer.cjs",
+    "setup:vpk": "dotnet tool install vpk --version 1.2.161 --tool-path .runtime/vpk"
+  },
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "lucide-static": "^0.468.0",
+    "velopack": "1.2.161"
+  },
+  "devDependencies": {
+    "electron": "^39.8.10",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "dev.zerosky.szviewer",
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
+    "files": [
+      "*.cjs",
+      "index.html",
+      "assets/szViewer.ico",
+      "assets/szViewer.png",
+      "style.css",
+      "viewer.js",
+      "locales/*.json",
+      "!node_modules/lucide-static/{font,icons-*,sprite,dist}/**/*",
+      "!node_modules/velopack/lib/native/!(*win_x64_msvc).node"
+    ],
+    "win": {
+      "icon": "assets/szViewer.ico",
+      "signExecutable": false
+    },
+    "asarUnpack": [
+      "node_modules/velopack/lib/native/*.node"
+    ]
+  }
+}

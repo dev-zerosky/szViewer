@@ -1,0 +1,33 @@
+# szViewer
+
+[한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
+
+## Installation and updates
+
+Run the [Windows x64 installer](https://github.com/dev-zerosky/szViewer/releases/latest/download/szViewerSetup.exe). Velopack installations check GitHub for stable releases on startup and every four hours. Downloaded updates take effect on the next launch. Development and unpacked builds do not auto-update.
+
+An Electron image viewer for Windows. The image list and keyboard shortcuts are inspired by [szPlayer](https://github.com/dev-zerosky/szPlayer).
+
+## Getting started
+
+Double-click `start.cmd` if dependencies are installed. For a fresh checkout, install Node.js and npm, then run `npm ci` followed by `npm start`.
+
+Drop images, a folder, or a ZIP or CBZ archive into the window. Supported formats are JPG, JPEG, PNG, GIF, WebP, BMP, AVIF and ICO. Folders are scanned one level only. Archives can be up to 512 MB, with each image under 100 MB.
+
+## Language
+
+**Right-click → Language** and choose Korean, English, Japanese or Simplified Chinese. The interface changes immediately, keeps your current image open and remembers your choice. On first launch, szViewer uses the first preferred Windows language. All Chinese variants use Simplified Chinese. Other unsupported languages fall back to English.
+
+## Controls
+
+- **Ctrl+O** opens images. **Ctrl+W** closes all. **F1** shows shortcuts.
+- **Ctrl+P** toggles the list, where you can enable automatic inclusion of images from the same folder. **Delete** removes an entry from the list only.
+- **← / →** or **PgUp / PgDn** moves between images.
+- Scroll to zoom and drag to pan. **1 / 2 / 3** sets 50%, 100% or 200%. **F** fits the image to the window. **R** rotates 90° clockwise.
+- **Space** starts or pauses a slideshow with a three-second interval. **Enter** or a double-click toggles full screen.
+
+## Windows file associations
+
+At startup, szViewer registers for the eight image extensions above for the current user. ZIP and CBZ associations are unchanged. **Right-click → File → Windows default apps** or press **Ctrl+Shift+D**. Find szViewer and select it for each extension you want. Choosing **Later** in the prompt suppresses reminders until the next launch.
+
+Double-clicking an associated image in Explorer opens it in the existing window. Development settings are stored in `.runtime/profile`. If you move the project, run `start.cmd` from the new location to update the registered Electron path.

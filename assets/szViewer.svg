@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 256 256">
+ <defs>
+  <linearGradient id="rim" x2=".14" y2="1">
+   <stop stop-color="#59ffff"/><stop offset=".08" stop-color="#0061ff"/><stop offset=".34" stop-color="#071e77"/><stop offset=".65" stop-color="#00379a"/><stop offset=".92" stop-color="#006dff"/><stop offset="1" stop-color="#60fbff"/>
+  </linearGradient>
+  <radialGradient id="tile" r=".68">
+   <stop stop-color="#02052b"/><stop offset=".7" stop-color="#01082f"/><stop offset=".89" stop-color="#032674"/><stop offset="1" stop-color="#0078ff"/>
+  </radialGradient>
+  <linearGradient id="sky" x1=".2" x2=".48" y2="1">
+   <stop stop-color="#32d9ff"/><stop offset=".19" stop-color="#257bff"/><stop offset=".41" stop-color="#9c80ff"/><stop offset=".57" stop-color="#ff91b3"/><stop offset=".73" stop-color="#ffba63"/><stop offset="1" stop-color="#fc506a"/>
+  </linearGradient>
+  <radialGradient id="light">
+   <stop stop-color="#fffed4"/><stop offset=".35" stop-color="#ffde71"/><stop offset=".61" stop-color="#ff8159" stop-opacity=".85"/><stop offset="1" stop-color="#ff6f84" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="sun" x2="0" y2="1">
+   <stop stop-color="#fffde5"/><stop offset=".5" stop-color="#fff06e"/><stop offset="1" stop-color="#ff982b"/>
+  </linearGradient>
+  <linearGradient id="far" x2=".15" y2="1">
+   <stop stop-color="#ffb5b0"/><stop offset=".26" stop-color="#ac60ad"/><stop offset=".59" stop-color="#343daa"/><stop offset="1" stop-color="#00b5ff"/>
+  </linearGradient>
+  <linearGradient id="near" x1=".4" y1=".1" x2=".6" y2="1">
+   <stop stop-color="#6662d1"/><stop offset=".4" stop-color="#043b9e"/><stop offset=".72" stop-color="#007eef"/><stop offset="1" stop-color="#01faff"/>
+  </linearGradient>
+  <linearGradient id="glass" x2=".12" y2="1">
+   <stop stop-color="#e9ffff"/><stop offset=".16" stop-color="#5bddff"/><stop offset=".47" stop-color="#f2b6ff"/><stop offset=".65" stop-color="#fff7df"/><stop offset=".82" stop-color="#40daff"/><stop offset="1" stop-color="#a4ffff"/>
+  </linearGradient>
+  <linearGradient id="shine" x2="1" y2="0">
+   <stop stop-color="white" stop-opacity="0"/><stop offset=".15" stop-color="white"/><stop offset=".46" stop-color="#57edff" stop-opacity=".1"/><stop offset="1" stop-color="#74bdff" stop-opacity=".42"/>
+  </linearGradient>
+  <filter id="glow" x="-50%" width="200%" y="-50%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
+  <rect id="photo" x="33" y="51" width="190" height="154" rx="23"/>
+  <clipPath id="crop"><rect x="33" y="51" width="190" height="154" rx="23"/></clipPath>
+ </defs>
+ <rect x="4" y="4" width="248" height="248" rx="60" fill="url(#tile)" stroke="url(#rim)" stroke-width="3"/>
+ <rect x="8" y="8" width="240" height="240" rx="56" stroke="#027dff" stroke-width="4" fill="none" filter="url(#glow)"/>
+ <path d="M8 85V61Q10 10 62 9H194Q242 11 247 56" fill="none" stroke="url(#shine)" stroke-width="2"/>
+ <path d="M10 200Q19 247 64 247H192Q238 247 246 200" fill="none" stroke="#06bbff" stroke-width="2"/>
+ <g transform="translate(128 128) scale(.9) translate(-128 -128)">
+ <use href="#photo" fill="#0576ff" stroke="#158eff" stroke-width="5" filter="url(#glow)" opacity=".68"/>
+ <g clip-path="url(#crop)">
+  <use href="#photo" fill="url(#sky)"/>
+  <circle cx="99" cy="141" r="87" fill="url(#light)"/>
+  <circle cx="99" cy="139" r="34" fill="#ffffb8" filter="url(#glow)"/>
+  <circle cx="99" cy="139" r="32" fill="url(#sun)" stroke="white" stroke-width="1.5"/>
+  <path d="M27 146Q61 123 115 147T236 148V215H27Z" fill="url(#far)" stroke="#ffefe9" stroke-width="1.6"/>
+  <path d="M27 184C116 166 162 99 232 116V216H27Z" fill="url(#far)" stroke="#ffe7ed" stroke-width="1.6"/>
+  <path d="M23 161C90 129 116 199 234 141V216H23Z" fill="url(#near)" stroke="#aacaff" stroke-width="1.4"/>
+  <path d="M25 201C97 121 160 182 236 125V220H25Z" fill="url(#near)" stroke="#7dffff" stroke-width="2"/>
+  <path d="M49 213C99 151 177 197 235 139" fill="none" stroke="#48e9ff" stroke-width="3" filter="url(#glow)"/>
+  <path d="M49 213C99 151 177 197 235 139" fill="none" stroke="#53ddff" stroke-width="1.2"/>
+  <rect x="39" y="57" width="178" height="142" rx="18" fill="none" stroke="url(#glass)" stroke-width="2" opacity=".55"/>
+  <path d="M36 130V78Q36 54 59 54H197Q220 54 220 78" fill="none" stroke="url(#shine)" stroke-width="5" stroke-linecap="round"/>
+ </g>
+ <use href="#photo" fill="none" stroke="url(#glass)" stroke-width="3"/>
+ </g>
+</svg>
