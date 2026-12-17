@@ -16,9 +16,15 @@ Drop images, a folder, or a ZIP or CBZ archive into the window. Supported format
 
 TIFF displays the first image. PSD uses the saved composite without layer editing. TIFF and PSD previews support up to 50 megapixels.
 
-## Aseprite
+## Touch gestures
 
-Visible layers are composited and played at the original frame durations. **Space** plays or pauses, **[ / ]** steps through frames, and **Shift+Space** toggles the file slideshow.
+Swipe left for the next image or right for the previous one. Pinch to zoom. When zoomed in, drag with one finger to pan. Double-tap to zoom in and double-tap again to fit the image to the window.
+
+## Animation
+
+Multi-frame GIF, WebP and APNG files (including animated .png files) share the Aseprite playback controls. Drag the timeline to pause and inspect a frame and its duration in milliseconds.
+
+**Space** plays or pauses, **[ / ]** steps through frames, and **Shift+Space** toggles the file slideshow. Aseprite files play with visible layers composited at the original frame durations.
 
 Use **P** for pixel smoothing, **B** for the transparency grid and **3 / 4 / 5 / 6** for 2×, 4×, 8× and 16× zoom. Tilemaps are skipped and some special blend modes use normal blending.
 

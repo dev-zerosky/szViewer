@@ -87,6 +87,17 @@ async function suggestDefault(file){
 }
 protocol.registerSchemesAsPrivileged([{scheme:'picture',privileges:{standard:true,secure:true,corsEnabled:true}}])
 const readItem=item=>item.file?fs.readFile(item.file):item.read()
+function mayAnimate(bytes,ext){
+  if(ext==='webp')return bytes.toString('latin1',12,16)==='VP8X'&&!!(bytes[20]&2)
+  if(ext==='gif')return true
+  // APNG requires acTL before the first IDAT, including in .png files.
+  for(let pos=8;pos+8<=bytes.length;pos+=12+bytes.readUInt32BE(pos)){
+    const type=bytes.toString('latin1',pos+4,pos+8)
+    if(type==='IDAT')return false
+    if(type==='acTL')return true
+  }
+  return true // A metadata chunk may extend past the header probe.
+}
 function currentItem(url){
   const match=typeof url==='string'&&url.match(/^picture:\/\/set(\d+)\/(\d+)$/)
   return match&&Number(match[1])===generation?items[Number(match[2])]:undefined
@@ -98,6 +109,20 @@ async function fileAction(event,key,url,data){
   try{
     if(key==='animation'&&sprite(entry.name)){
       return await preview(entry,key,readItem,()=>currentItem(url)===entry)
+    }
+    if(key==='animation'&&/\.(gif|webp|a?png)$/i.test(entry.name)){
+      const ext=path.extname(entry.name).slice(1).toLowerCase()
+      // Avoid a second full read of ordinary PNG and WebP files.
+      if(entry.file&&ext!=='gif'){
+        const handle=await fs.open(entry.file,'r')
+        try{
+          const {buffer,bytesRead}=await handle.read(Buffer.alloc(4096))
+          if(!mayAnimate(buffer.subarray(0,bytesRead),ext))return null
+        }finally{await handle.close()}
+      }
+      const bytes=await readItem(entry)
+      if(!mayAnimate(bytes,ext)||currentItem(url)!==entry)return null
+      return {bytes,type:'image/'+(ext==='apng'?'png':ext)}
     }
     if(key==='reveal'){
       shell.showItemInFolder(entry.file||entry.archive)
@@ -203,7 +228,7 @@ app.whenReady().then(()=>{
     label:t[key],accelerator,click:()=>win.webContents.send('command',key)
   })
   ipcMain.handle('file-action',fileAction)
-  const contextMenu=entry=>Menu.buildFromTemplate([
+  const contextMenu=(entry,animated)=>Menu.buildFromTemplate([
     {label:t.file,submenu:[
       item('open','Ctrl+O'),
       item('folder'),
@@ -235,9 +260,9 @@ app.whenReady().then(()=>{
       item('first','Home'),
       item('last','End'),
       {type:'separator'},
-      item('play',entry&&sprite(entry.name)?'Shift+Space':'Space')
+      item('play',animated?'Shift+Space':'Space')
     ]},
-    ...(entry&&sprite(entry.name)?[{label:'Aseprite',submenu:[
+    ...(animated?[{label:sprite(entry.name)?'Aseprite':t.animation,submenu:[
       item('animPlay','Space'),item('framePrev','['),item('frameNext',']'),
       {type:'separator'},item('pixel','P'),item('grid','B'),
       ...[2,4,8,16].map((n,i)=>({label:n*100+'%',accelerator:String(i+3),
@@ -275,7 +300,7 @@ app.whenReady().then(()=>{
       return {index:Math.max(0,items.findIndex(i=>i.file?.toLowerCase()===selected)),list:items.map((i,n)=>({name:i.name,url:'picture://set'+generation+'/'+n}))}
     }catch{return {error:'failed'}}
   })
-  ipcMain.on('action',(_,a,url)=>{
+  ipcMain.on('action',(_,a,url,animated)=>{
     if(a==='exit')win.close()
     if(a==='min')win.minimize()
     if(a==='max')win.isMaximized()?win.unmaximize():win.maximize()
@@ -283,7 +308,10 @@ app.whenReady().then(()=>{
     if(a==='clear'){items=[];generation++;request++}
     if(a==='defaults'&&windows)defaults()
     if(a==='pin')win.setAlwaysOnTop(!win.isAlwaysOnTop())
-    if(a==='menu')contextMenu(currentItem(url)).popup({window:win})
+    if(a==='menu'){
+      const entry=currentItem(url)
+      contextMenu(entry,entry&&animated===true).popup({window:win})
+    }
   })
   for(const event of ['enter-full-screen','leave-full-screen'])win.on(event,()=>win.webContents.send('command',event))
   win.webContents.once('did-finish-load',()=>{ready=true;receive([])})

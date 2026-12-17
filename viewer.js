@@ -1,5 +1,6 @@
 const $=s=>document.querySelector(s), id=s=>document.getElementById(s)
-const stage=$('section'),pic=id('photo'),side=$('aside'),list=id('list'),auto=$('input')
+const stage=$('section'),side=$('aside'),list=id('list'),auto=$('input')
+let pic=id('photo'),pending=null,loading=false
 let files=[],index=0,scale=1,x=0,y=0,angle=0,fit=true,timer,toast,drag
 let t
 let flipX=1,flipY=1
@@ -33,11 +34,12 @@ function translate(data){
     ['H / V',t.horizontal+' / '+t.vertical],['Shift+R',t.left],
     ['Ctrl+Delete',t.trash],
     ['← → / PgUp PgDn',t.prev+' / '+t.next],['Space / Shift+Space',t.slides],
-    ['Aseprite · Space',t.animPlay],['[ / ]',t.framePrev+' / '+t.frameNext],
+    [t.animation+' · Space',t.animPlay],['[ / ]',t.framePrev+' / '+t.frameNext],
     ['P / B',t.pixel+' / '+t.grid],['3 · 4 · 5 · 6','200% · 400% · 800% · 1600%'],
     [t.wheel,t.zoomPan],['1 · 2 · 3','50% · 100% · 200%'],
     ['F / R',t.fit+' / '+t.rotate],['Enter / '+t.double,t.full],['Delete',t.remove]
   ]
+  if(navigator.maxTouchPoints)rows.push([t.touch,t.gestures])
   id('shortcuts').replaceChildren(...rows.flat().map(value=>{
     const span=document.createElement('span')
     span.textContent=value
@@ -68,35 +70,89 @@ function message(t){
   toast=setTimeout(()=>out.hidden=true,3000)
 }
 function updateFrameLabels(){
-  id('frameCount').textContent=t.frame+' '+(frame+1)+' / '+animation.frames.length
-  id('duration').textContent=animation.frames[frame].duration+' ms'
+  id('frameCount').textContent=t.frame+' '+(frame+1)+' / '+animation.count
+  id('duration').textContent=animation.duration+' ms'
   id('play').title=t.play+' (Shift+Space)'
   id('play').setAttribute('aria-label',id('play').title)
 }
-function renderFrame(n){
-  const {width,height,frames}=animation
-  frame=(n+frames.length)%frames.length
-  const pixels=frames[frame].data
-  const data=new Uint8ClampedArray(pixels.buffer,pixels.byteOffset,pixels.byteLength)
-  spriteCanvas.getContext('2d').putImageData(new ImageData(data,width,height),0,0)
+// Keep compressed data in ImageDecoder and release each decoded frame after drawing.
+async function loadAnimation(file,request){
+  const source=await viewer.fileAction('animation',file.url)
+  if(request!==revision)return
+  if(source?.frames?.length)return {...source,count:source.frames.length}
+  if(/\.(aseprite|ase)$/i.test(file.name))throw Error()
+  if(!source?.bytes||!window.ImageDecoder)return
+  let decoder
+  try{
+    decoder=new ImageDecoder({type:source.type,data:source.bytes,preferAnimation:true})
+    await decoder.tracks.ready
+    const count=decoder.tracks.selectedTrack?.frameCount
+    if(count>1&&request===revision){
+      const {image}=await decoder.decode({frameIndex:0})
+      if(request===revision)return {decoder,count,width:image.displayWidth,height:image.displayHeight,first:image}
+      image.close()
+    }
+  }catch{
+    // Fall back to the browser image element for unsupported streams.
+  }
+  decoder?.close()
+}
+async function renderFrame(n){
+  const active=animation
+  const {width,height,count,decoder,frames}=active
+  const target=active.target=(n+count)%count
+  const ctx=spriteCanvas.getContext('2d')
+  if(decoder){
+    const ticket=++active.ticket
+    let image
+    try{
+      if(active.first){
+        image=active.first
+        active.first=null
+      }else{
+        if(active.decoding)decoder.reset()
+        active.decoding=true
+        image=(await decoder.decode({frameIndex:target})).image
+      }
+      if(animation!==active||ticket!==active.ticket)return
+      ctx.globalCompositeOperation='copy'
+      ctx.drawImage(image,0,0)
+      active.duration=Math.max(1,(image.duration||100000)/1000)
+    }catch{
+      if(animation===active&&ticket===active.ticket){playback(false);message(t.decode)}
+      return
+    }finally{
+      if(ticket===active.ticket)active.decoding=false
+      image?.close()
+    }
+  }else{
+    const pixels=frames[target].data
+    const data=new Uint8ClampedArray(pixels.buffer,pixels.byteOffset,pixels.byteLength)
+    ctx.putImageData(new ImageData(data,width,height),0,0)
+    active.duration=frames[target].duration
+  }
+  frame=target
   timeline.value=frame
   updateFrameLabels()
 }
+let playId=0
 function playback(start){
+  const session=++playId
   clearTimeout(tick)
   tick=null
-  if(start&&animation?.frames.length>1){
-    let deadline=performance.now()+animation.frames[frame].duration
-    function advance(){
-      const now=performance.now()
-      if(now>=deadline){
-        renderFrame(frame+1)
-        const duration=animation.frames[frame].duration
+  if(start&&animation?.count>1){
+    let deadline=performance.now()+animation.duration
+    async function advance(){
+      if(session!==playId)return
+      if(performance.now()>=deadline){
+        await renderFrame(frame+1)
+        if(session!==playId)return
+        const now=performance.now(),duration=animation.duration
         deadline=deadline+duration>now?deadline+duration:now+duration
       }
       tick=setTimeout(advance,Math.max(1,Math.ceil(deadline-performance.now())))
     }
-    tick=setTimeout(advance,animation.frames[frame].duration)
+    tick=setTimeout(advance,animation.duration)
   }
   icon(id('animPlay'),tick?'pause':'play')
 }
@@ -109,34 +165,35 @@ function spriteOptions(){
     id(key).setAttribute('aria-pressed',String(on))
   }
 }
-async function loadSprite(file,request){
-  try{
-    const result=await viewer.fileAction('animation',file.url)
-    if(request!==revision)return
-    if(!result?.frames?.length)throw Error()
-    animation=result
-    spriteCanvas.width=result.width
-    spriteCanvas.height=result.height
-    timeline.max=result.frames.length-1
-    for(const key of ['framePrev','frameNext','animPlay','timeline'])id(key).disabled=!Number(timeline.max)
-    id('animation').hidden=false
-    spriteCanvas.hidden=false
-    id('size').textContent=result.width+' × '+result.height
-    spriteOptions()
-    renderFrame(0)
-    draw()
-    playback(true)
-    if(result.partial)message(t.partial)
-  }catch{if(request===revision)message(t.decode)}
+function displaySprite(result){
+  animation=result
+  animation.ticket=0
+  spriteCanvas.width=result.width
+  spriteCanvas.height=result.height
+  timeline.max=result.count-1
+  for(const key of ['framePrev','frameNext','animPlay','timeline'])id(key).disabled=!Number(timeline.max)
+  id('animation').hidden=false
+  spriteCanvas.hidden=false
+  id('size').textContent=result.width+' × '+result.height
+  spriteOptions()
+  renderFrame(0)
+  draw()
+  playback(true)
+  if(result.partial)message(t.partial)
 }
 timeline.oninput=()=>{playback(false);renderFrame(Number(timeline.value))}
 magnify.onchange=()=>{if(magnify.selectedIndex)zoom(parseInt(magnify.value)/100);magnify.blur()}
+function fitScale(){
+  const {width,height}=dimensions()
+  return angle%180?Math.min(1,stage.clientWidth/height,stage.clientHeight/width)
+    :Math.min(1,stage.clientWidth/width,stage.clientHeight/height)
+}
 function draw(){
   const {width,height}=dimensions()
   if(!width)return
   const flip=angle%180!==0
   const w=flip?height:width,h=flip?width:height
-  if(fit)scale=Math.min(1,stage.clientWidth/w,stage.clientHeight/h)
+  if(fit)scale=fitScale()
   const clamp=(v,n)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,n/2))
   x=clamp(x,w*scale-stage.clientWidth)
   y=clamp(y,h*scale-stage.clientHeight)
@@ -163,47 +220,71 @@ function slideshow(start){
   timer=start&&files.length>1?setInterval(()=>show(index+1),3000):null
   icon(id('play'),timer?'pause':'play')
 }
-function show(n){
-  revision++
+function resetView(){
+  cancelTouch()
   playback(false)
+  animation?.decoder?.close()
   animation=null
   spriteCanvas.hidden=id('animation').hidden=true
   spriteCanvas.width=0
   stage.classList.remove('checker')
   id('play').title=t.play+' (Space)'
   id('play').setAttribute('aria-label',id('play').title)
-  const len=files.length
-  index=len?(n+len)%len:0
   x=y=angle=0
   flipX=flipY=1
   fit=true
+  id('size').textContent=''
+  id('actual').textContent='100%'
+  pic.hidden=true
+  pic.removeAttribute('src')
+}
+async function show(n){
+  const request=++revision
+  if(pending)pending.removeAttribute('src')
+  pending=null
+  const len=files.length
+  index=len?(n+len)%len:0
   id('welcome').hidden=!!len
   stage.classList.toggle('loaded',!!len)
   id('title').textContent=files[index]?.name||''
-  id('size').textContent=''
   id('pos').textContent=(len?index+1:0)+' / '+len
   id('count').textContent=len
-  id('actual').textContent='100%'
   for(const k of ['prev','next','play','rotate','in','out','fit','actual'])
     id(k).disabled=len<(['prev','next','play'].includes(k)?2:1)
-  pic.hidden=true
-  if(!len){pic.removeAttribute('src');return}
-  if(/\.(aseprite|ase)$/i.test(files[index].name)){
-    pic.removeAttribute('src')
-    loadSprite(files[index],revision)
-  }else pic.src=files[index].url
+  loading=!!len
+  if(!len)return resetView()
   list.querySelector('.on')?.classList.remove('on')
   const row=list.children[index]
   row.classList.add('on')
   row.scrollIntoView({block:'nearest'})
+  // Keep the current surface and transform intact until the replacement is ready.
+  const file=files[index]
+  try{
+    const result=/\.(aseprite|ase|gif|webp|a?png)$/i.test(file.name)?await loadAnimation(file,request):null
+    if(request!==revision)return
+    if(result){
+      resetView()
+      displaySprite(result)
+    }else{
+      const next=pending=new Image()
+      next.crossOrigin='anonymous'
+      next.draggable=false
+      next.src=file.url
+      await next.decode()
+      if(request!==revision)return
+      resetView()
+      next.id='photo'
+      pic.replaceWith(next)
+      pic=next
+      id('size').textContent=pic.naturalWidth+' × '+pic.naturalHeight
+      draw()
+    }
+  }catch{
+    if(request===revision){resetView();message(t.decode)}
+  }finally{
+    if(request===revision){pending=null;loading=false}
+  }
 }
-pic.onload=()=>{
-  if(!pic.hasAttribute('src'))return
-  pic.hidden=false
-  id('size').textContent=pic.naturalWidth+' × '+pic.naturalHeight
-  draw()
-}
-pic.onerror=()=>{if(files.length)message(t.decode)}
 function rebuild(n){
   slideshow(false)
   list.replaceChildren(...files.map(({name,url},i)=>{
@@ -215,14 +296,14 @@ function rebuild(n){
     row.onclick=()=>show(i)
     return row
   }))
-  show(n)
+  return show(n)
 }
 async function openFiles(source){
   const result=await viewer.open(source,auto.checked)
   if(!result)return
   if(result.error)return message(t[result.error])
   files=result.list
-  rebuild(result.index)
+  return rebuild(result.index)
 }
 function showInfo(file,result){
   const ex=result.exif||{}
@@ -237,7 +318,7 @@ function showInfo(file,result){
     [t.exposure,ex.ExposureTime&&(ex.ExposureTime<1?'1/'+Math.round(1/ex.ExposureTime):ex.ExposureTime)+' s'],
     [t.aperture,ex.FNumber&&'ƒ/'+ex.FNumber],[t.focal,ex.FocalLength&&ex.FocalLength+' mm']
   ]
-  if(animation)rows.push([t.frame,animation.frames.length])
+  if(animation)rows.push([t.frame,animation.count])
   else if(!rows.slice(4).some(([,value])=>value))rows.push(['EXIF',t.noExif])
   const dl=$('#details dl')
   dl.replaceChildren()
@@ -267,7 +348,7 @@ async function snapshot(){
 }
 async function fileCommand(key){
   const file=files[index]
-  if(!file)return
+  if(!file||loading)return
   if(key==='trash'||key==='info')slideshow(false)
   try{
     const data=key==='copy'?await snapshot():undefined
@@ -289,12 +370,12 @@ function command(k){
       if(animation){localStorage[k]=localStorage[k]==='false';spriteOptions()}
       break
     case 'framePrev':case 'frameNext':
-      if(animation){playback(false);renderFrame(frame+(k==='frameNext'?1:-1))}
+      if(animation){playback(false);return renderFrame(animation.target+(k==='frameNext'?1:-1))}
       break
     case 'animPlay':if(animation)playback(!tick);break
     case 'zoom2':case 'zoom4':case 'zoom8':case 'zoom16':zoom(Number(k.slice(4)));break
     case 'copy':case 'info':case 'reveal':case 'trash':return fileCommand(k)
-    case 'menu':return viewer.action('menu',files[index]?.url)
+    case 'menu':return viewer.action('menu',files[index]?.url,!!animation&&!loading)
     case 'open':case 'browse':return openFiles('file')
     case 'folder':return openFiles('folder')
     case 'panel':case 'hide':
@@ -363,15 +444,76 @@ window.onkeydown=e=>{
       arrowleft:'prev',arrowright:'next',pageup:'prev',pagedown:'next',' ':'play',enter:'full',f:'fit',r:e.shiftKey?'left':'rotate',delete:'remove',f1:'help','+':'in','=':'in','-':'out'}[key]
   if(action){e.preventDefault();command(action)}
 }
-stage.ondblclick=e=>{if(!e.target.closest('button'))command('full')}
+stage.ondblclick=e=>{if(!e.sourceCapabilities?.firesTouchEvents&&!e.target.closest('button'))command('full')}
 stage.onwheel=e=>zoom(scale*(e.deltaY<0?1.15:1/1.15),e.clientX-stage.clientWidth/2,e.clientY-stage.getBoundingClientRect().top-stage.clientHeight/2)
 stage.onpointerdown=e=>{
-  if(e.button||surface().hidden)return
+  if(e.pointerType==='touch'||e.button||surface().hidden)return
   stage.setPointerCapture(e.pointerId)
   drag=[e.clientX-x,e.clientY-y]
 }
-stage.onpointermove=e=>{if(drag){x=e.clientX-drag[0];y=e.clientY-drag[1];draw()}}
-stage.onlostpointercapture=()=>drag=null
+stage.onpointermove=e=>{if(drag&&e.pointerType!=='touch'){x=e.clientX-drag[0];y=e.clientY-drag[1];draw()}}
+stage.onlostpointercapture=e=>{if(e.pointerType!=='touch')drag=null}
+let gesture,lastTap
+function cancelTouch(){gesture=lastTap=null}
+function touchPoint(a,b=a){
+  const rect=stage.getBoundingClientRect()
+  return {cx:(a.clientX+b.clientX-rect.left-rect.right)/2,
+    cy:(a.clientY+b.clientY-rect.top-rect.bottom)/2,
+    span:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
+}
+function beginTouch(touches,multi){
+  const p=touchPoint(...touches)
+  gesture={...p,x,y,scale,multi,moved:false,pan:scale>fitScale(),time:performance.now()}
+  if(multi)lastTap=null
+}
+stage.addEventListener('touchstart',e=>{
+  if(surface().hidden||e.target.closest('button'))return
+  e.preventDefault()
+  if(e.touches.length>2||e.targetTouches.length!==e.touches.length)return cancelTouch()
+  beginTouch(e.targetTouches,e.touches.length===2)
+},{passive:false})
+stage.addEventListener('touchmove',e=>{
+  const g=gesture
+  if(!g)return
+  const p=touchPoint(...e.targetTouches)
+  const dx=p.cx-g.cx,dy=p.cy-g.cy
+  if(Math.hypot(dx,dy)>10)g.moved=true
+  if(e.targetTouches.length===2){
+    // Keep the same image point under the moving midpoint of the fingers.
+    const minimum=fitScale()
+    scale=Math.max(minimum,Math.min(32,g.scale*p.span/Math.max(1,g.span)))
+    fit=scale===minimum
+    x=p.cx+(g.x-g.cx)*scale/g.scale
+    y=p.cy+(g.y-g.cy)*scale/g.scale
+    draw()
+  }else if(g.pan&&g.moved){
+    x=g.x+dx
+    y=g.y+dy
+    draw()
+  }
+})
+stage.addEventListener('touchend',e=>{
+  const g=gesture
+  if(!g)return
+  // A finger left after pinching may pan, but must never trigger a swipe or tap.
+  if(e.targetTouches.length)return beginTouch(e.targetTouches,true)
+  gesture=null
+  if(g.multi)return
+  const {cx,cy}=touchPoint(e.changedTouches[0])
+  const dx=cx-g.cx,dy=cy-g.cy,now=performance.now()
+  const previous=lastTap
+  lastTap=null
+  if(!g.moved&&Math.hypot(dx,dy)<=10&&now-g.time<300){
+    if(previous&&now-previous.time<350&&Math.hypot(cx-previous.cx,cy-previous.cy)<32){
+      if(g.pan)command('fit')
+      else zoom(Math.max(1,fitScale()*2),cx,cy)
+    }else lastTap={cx,cy,time:now}
+  }else if(!g.pan&&files.length>1&&Math.abs(dx)>=56&&Math.abs(dx)>1.5*Math.abs(dy)){
+    command(dx<0?'next':'prev')
+  }
+})
+stage.addEventListener('touchcancel',cancelTouch)
+window.addEventListener('blur',cancelTouch)
 id('grip').onpointerdown=e=>e.target.setPointerCapture(e.pointerId)
 id('grip').onpointermove=e=>{
   if(e.target.hasPointerCapture(e.pointerId))

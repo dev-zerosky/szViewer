@@ -1,5 +1,8 @@
 {
+  "touch": "Touch",
+  "gestures": "Swipe to navigate · Pinch to zoom · Drag when zoomed · Double-tap to zoom or fit",
   "frame": "Frame",
+  "animation": "Animation",
   "animPlay": "Play / pause animation",
   "framePrev": "Previous frame",
   "frameNext": "Next frame",

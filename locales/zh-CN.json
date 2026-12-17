@@ -1,5 +1,8 @@
 {
+  "touch": "触控",
+  "gestures": "左右滑动切换图片 · 双指缩放 · 放大后拖动平移 · 双击放大或适应窗口",
   "frame": "帧",
+  "animation": "动画",
   "animPlay": "播放或暂停动画",
   "framePrev": "上一帧",
   "frameNext": "下一帧",

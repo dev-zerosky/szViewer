@@ -5,7 +5,7 @@ contextBridge.exposeInMainWorld('viewer',{
   onPin:fn=>ipcRenderer.on('pin-state',(_,pinned)=>fn(pinned)),
   open:(source,auto)=>ipcRenderer.invoke('open',source,auto),
   path:file=>webUtils.getPathForFile(file),
-  action:(key,url)=>ipcRenderer.send('action',key,url),
+  action:(key,url,animated)=>ipcRenderer.send('action',key,url,animated),
   fileAction:(key,url,data)=>ipcRenderer.invoke('file-action',key,url,data),
   onFiles:fn=>ipcRenderer.on('files',(_,paths)=>fn(paths)),
   listen:fn=>ipcRenderer.on('command',(_,key)=>fn(key))

@@ -34,10 +34,71 @@ app.once('browser-window-created',(_,win)=>{
       if(process.platform==='win32')assert.match(app.getLocale(),/^en(-US)?$/i)
       console.log('Native locale:',app.getLocale(),'UI:',await run('document.documentElement.lang'))
       await open(dir)
+      const input=win.webContents.debugger
+      input.attach()
+      await input.sendCommand('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:5})
+      const touch=(type,...points)=>input.sendCommand('Input.dispatchTouchEvent',{
+        type:'touch'+type,touchPoints:points.map(([x,y],id)=>({x,y,id}))
+      })
+      const swipe=async(a,b)=>{
+        await touch('Start',a)
+        await touch('Move',b)
+        await touch('End')
+        await run('new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))')
+      }
+      const doubleTap=async()=>{
+        for(let i=0;i<2;i++){
+          await touch('Start',[400,250])
+          await touch('End')
+        }
+      }
+      await swipe([450,250],[280,250])
+      assert.equal(await run('index'),1)
+      await swipe([280,250],[450,250])
+      assert.equal(await run('index'),0)
+      await swipe([400,150],[405,290])
+      assert.equal(await run('index'),0)
+      await doubleTap()
+      assert(await run('scale===2&&!fit'))
+      await doubleTap()
+      assert(await run('fit&&scale===1&&!document.body.classList.contains("full")'))
+      await touch('Start',[390,250],[410,250])
+      await touch('Move',[200,250],[600,250])
+      await touch('End')
+      assert(await run('scale===20&&index===0'))
+      await run('zoom(32)')
+      await swipe([450,250],[350,250])
+      assert(await run('x<0&&index===0'))
+      await touch('Start',[100,250],[700,250])
+      await touch('Move',[398,250],[402,250])
+      await touch('End')
+      assert(await run('fit&&scale===1&&index===0'))
+      input.detach()
+      console.log('PASS touch gestures')
+      assert(await run(`(async()=>{
+        const before=pic
+        command('rotate')
+        const transform=before.style.transform
+        const decode=HTMLImageElement.prototype.decode
+        let release,started
+        const decoding=new Promise(resolve=>started=resolve)
+        const gate=new Promise(resolve=>release=resolve)
+        HTMLImageElement.prototype.decode=()=>{started();return gate}
+        const first=show(index+1)
+        await decoding
+        HTMLImageElement.prototype.decode=decode
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+        const intact=before.isConnected&&!before.hidden&&before.naturalWidth>0&&before.style.transform===transform
+        await show(index-1)
+        release()
+        await first
+        return intact&&!pic.hidden&&pic.src===files[index].url&&angle===0
+      })()`))
       await key('End')
       assert.equal(await run('files[index].name'),'10.png')
       await key('Home')
       assert.equal(await run('files[index].name'),'2.png')
+      await run('new Promise(resolve=>{function ready(){if(loading)requestAnimationFrame(ready);else resolve()}ready()})')
       await key('ㅗ',{code:'KeyH'})
       await key('V')
       assert.deepEqual(await run('[flipX,flipY]'),[-1,-1])

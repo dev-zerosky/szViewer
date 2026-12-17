@@ -1,4 +1,6 @@
-const {app}=require('electron')
+const {app,Menu}=require('electron')
+let menu
+Menu.prototype.popup=function(){menu=this}
 const assert=require('node:assert/strict')
 const fs=require('node:fs')
 const path=require('node:path')
@@ -28,6 +30,29 @@ const animated=Buffer.concat([
   control(1),chunk('fdAT',uint(2),frame(0)),chunk('IEND')
 ])
 const tiff=Buffer.from(require('utif').encodeImage(data,width,height))
+function gif(count){
+  const frames=['00','01'].slice(0,count).map((color,i)=>
+    '21f90400'+(i?'1e':'14')+'0000002c0000000001000100000202'+(i?'4c':'44')+'0100')
+  return Buffer.from('47494638396101000100800000ffffff000000'+frames.join('')+'3b','hex')
+}
+function webp(frames){
+  function block(name,data){
+    const head=Buffer.alloc(8)
+    head.write(name)
+    head.writeUInt32LE(data.length,4)
+    return Buffer.concat([head,data,Buffer.alloc(data.length%2)])
+  }
+  const flags=Buffer.alloc(10)
+  flags[0]=2
+  return block('RIFF',Buffer.concat([Buffer.from('WEBP'),block('VP8X',flags),block('ANIM',Buffer.alloc(6)),
+    ...frames.map((bytes,i)=>{
+      const head=Buffer.alloc(16)
+      head.writeUIntLE(i?300:200,12,3)
+      const start=bytes.indexOf('VP8 ')
+      assert(start>=12)
+      return block('ANMF',Buffer.concat([head,bytes.subarray(start)]))
+    })]))
+}
 const samples={
   '1.svg':Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="12"><rect width="18" height="12" fill="white"/></svg>'),
   '2.apng':animated,'3.TIF':tiff,'4.tiff':tiff,
@@ -50,11 +75,47 @@ app.once('browser-window-created',(_,win)=>{
         await run('openFiles('+JSON.stringify([target])+')')
         assert.equal(await run('files.length'),5)
         for(const [i,name] of Object.keys(samples).entries()){
-          await run('show('+i+');pic.decode()')
-          assert.deepEqual(await run('[files[index].name,pic.naturalWidth,pic.naturalHeight]'),[name,width,height])
+          await run('show('+i+')')
+          assert.deepEqual(await run('[files[index].name,dimensions().width,dimensions().height,!!animation]'),[name,width,height,name==='2.apng'])
           assert(await run('snapshot().then(bytes=>bytes.length>0)'))
           console.log('PASS',path.basename(target),name)
         }
+      }
+      const stills=(await run(`['white','black'].map(color=>{
+        const c=document.createElement('canvas')
+        c.width=c.height=1
+        const ctx=c.getContext('2d')
+        ctx.fillStyle=color
+        ctx.fillRect(0,0,1,1)
+        return c.toDataURL('image/webp').split(',')[1]
+      })`)).map(s=>Buffer.from(s,'base64'))
+      for(const [name,bytes] of Object.entries({'motion.gif':gif(2),'motion.webp':webp(stills),'motion.png':animated,'still.gif':gif(1),'still.webp':stills[0]})){
+        const target=path.resolve('.runtime',name)
+        fs.writeFileSync(target,bytes)
+        await run('auto.checked=false;openFiles('+JSON.stringify([target])+')')
+        if(name.startsWith('still'))assert(await run('!animation&&!pic.hidden&&id("animation").hidden'))
+        else{
+          assert(await run('!!tick&&animation.count===2&&!id("animation").hidden'),name)
+          await run('command("menu");viewer.translations()')
+          assert(menu.items.some(i=>i.submenu?.items.some(j=>j.accelerator==='Shift+Space')))
+          assert(await run(`new Promise(resolve=>{
+            const start=frame
+            const poll=setInterval(()=>{if(frame!==start){clearInterval(poll);resolve(true)}},20)
+            setTimeout(()=>{clearInterval(poll);resolve(false)},1500)
+          })`))
+          await run('playback(false);renderFrame(0)')
+          assert(await run('spriteCanvas.getContext("2d").getImageData(0,0,1,1).data[0]>240'))
+          await run('command("frameNext")')
+          assert.deepEqual(await run('[frame,timeline.value,animation.duration]'),[1,'1',name.endsWith('png')?200:300])
+          assert(await run('spriteCanvas.getContext("2d").getImageData(0,0,1,1).data[0]<15'))
+          await run('command("framePrev")')
+          assert.equal(await run('frame'),0)
+          await run('for(const n of [1,0,1]){timeline.value=n;timeline.dispatchEvent(new Event("input"))}')
+          for(let i=0;i<40&&await run('animation.decoding');i++)await new Promise(r=>setTimeout(r,25))
+          assert(await run('frame===1&&!tick&&!animation.decoding'))
+          assert(await run('snapshot().then(bytes=>bytes.length>0)'))
+        }
+        console.log('PASS',name)
       }
       const {sample}=require('./ase-fixtures.cjs')
       const sprite=path.resolve('.runtime/test.aseprite')
