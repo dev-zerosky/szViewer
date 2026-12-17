@@ -1,10 +1,19 @@
-const {app,BrowserWindow,ipcMain,dialog,Menu,protocol,shell}=require('electron')
+const {app,BrowserWindow,ipcMain,dialog,Menu,protocol,shell,clipboard,nativeImage}=require('electron')
+// Chromium localizes native accelerator names. App labels use our own locale.
+if(process.platform==='win32')app.commandLine.appendSwitch('lang','en-US')
 const associations=require('./associations.cjs')
 const updates=require('./updates.cjs')
 const path=require('node:path'), fs=require('node:fs/promises'), Zip=require('adm-zip')
-const extensions=['jpg','jpeg','png','webp','gif','bmp','avif','ico']
+const {preview}=require('./preview.cjs')
+const mime={
+  jpg:'jpeg',jpeg:'jpeg',png:'png',webp:'webp',gif:'gif',bmp:'bmp',avif:'avif',
+  ico:'x-icon',svg:'svg+xml',apng:'apng',tiff:'png',tif:'png',psd:'png',
+  ase:'png',aseprite:'png'
+}
+const extensions=Object.keys(mime)
 const archive=p=>/\.(cbz|zip)$/i.test(p)
 const image=p=>extensions.includes(path.extname(p).slice(1).toLowerCase())
+const sprite=name=>/\.(aseprite|ase)$/i.test(name)
 const names={'ko':'한국어','en':'English','ja':'日本語','zh-CN':'简体中文'}
 const {readFileSync,writeFileSync,mkdirSync}=require('node:fs')
 let locale, t
@@ -76,7 +85,60 @@ async function suggestDefault(file){
   })
   if(response===0)await defaults()
 }
-protocol.registerSchemesAsPrivileged([{scheme:'picture',privileges:{standard:true,secure:true}}])
+protocol.registerSchemesAsPrivileged([{scheme:'picture',privileges:{standard:true,secure:true,corsEnabled:true}}])
+const readItem=item=>item.file?fs.readFile(item.file):item.read()
+function currentItem(url){
+  const match=typeof url==='string'&&url.match(/^picture:\/\/set(\d+)\/(\d+)$/)
+  return match&&Number(match[1])===generation?items[Number(match[2])]:undefined
+}
+let confirming=false
+async function fileAction(event,key,url,data){
+  const entry=currentItem(url)
+  if(!entry||event.sender!==win.webContents)return {error:'actionError'}
+  try{
+    if(key==='animation'&&sprite(entry.name)){
+      return await preview(entry,key,readItem,()=>currentItem(url)===entry)
+    }
+    if(key==='reveal'){
+      shell.showItemInFolder(entry.file||entry.archive)
+      return {}
+    }
+    if(key==='info'){
+      const bytes=await readItem(entry)
+      const exif=await require('exifr').parse(bytes,{pick:['Make','Model','DateTimeOriginal','LensModel','ExposureTime','FNumber','ISO','FocalLength']}).catch(()=>null)
+      return {size:bytes.length,location:entry.file||entry.archive,exif}
+    }
+    if(key==='copy'&&data instanceof Uint8Array){
+      const bitmap=nativeImage.createFromBuffer(Buffer.from(data))
+      if(bitmap.isEmpty())throw Error()
+      clipboard.writeImage(bitmap)
+      return {copied:true}
+    }
+    if(key==='trash'){
+      if(!entry.file)return {error:'archiveReadOnly'}
+      if(confirming)return {}
+      confirming=true
+      try{
+        const {response}=await dialog.showMessageBox(win,{
+          type:'warning',message:t.confirmTrash,detail:entry.file,
+          buttons:[t.cancel,t.trash],cancelId:0,defaultId:0,noLink:true
+        })
+        if(response!==1||entry!==currentItem(url))return {}
+        if(!(await fs.lstat(entry.file)).isFile())throw Error()
+        await shell.trashItem(entry.file)
+        const removed=[]
+        items.forEach((other,i)=>{
+          if(other?.file===entry.file){
+            removed.push('picture://set'+generation+'/'+i)
+            items[i]=null
+          }
+        })
+        return {removed}
+      }finally{confirming=false}
+    }
+  }catch{return {error:'actionError'}}
+  return {error:'actionError'}
+}
 async function collect(paths,auto){
   const result=[]
   for(const p of paths){
@@ -86,7 +148,7 @@ async function collect(paths,auto){
       const zip=new Zip(p)
       for(const entry of zip.getEntries()){
         if(!entry.isDirectory&&image(entry.entryName)&&entry.header.size<100*1024**2)
-          result.push({name:entry.entryName,read:()=>entry.getData()})
+          result.push({name:entry.entryName,archive:p,read:()=>entry.getData()})
       }
     }else if(stat.isDirectory()||(auto&&paths.length===1&&image(p))){
       const dir=stat.isDirectory()?p:path.dirname(p)
@@ -105,7 +167,7 @@ app.whenReady().then(()=>{
   const first=(app.getPreferredSystemLanguages()[0]||'en').split('-')[0]
   const system=first==='zh'?'zh-CN':first
   setLanguage(Object.hasOwn(names,saved)?saved:Object.hasOwn(names,system)?system:'en')
-  const translations=()=>({locale,t})
+  const translations=()=>({locale,t,version:app.getVersion()})
   ipcMain.on('translations',event=>{event.returnValue=translations()})
   function select(code){
     setLanguage(code)
@@ -122,22 +184,35 @@ app.whenReady().then(()=>{
     try{
       if(url.hostname!=='set'+generation||!item) throw Error()
       const ext=path.extname(item.name).slice(1).toLowerCase()
-      return new Response(item.file?await fs.readFile(item.file):item.read(),{headers:{'Content-Type':'image/'+(ext==='jpg'?'jpeg':ext)}})
+      const bytes=['tif','tiff','psd','ase','aseprite'].includes(ext)
+        ?await preview(item,ext,readItem,()=>currentItem(req.url)===item)
+        :await readItem(item)
+      const headers={'Access-Control-Allow-Origin':'null','Content-Type':'image/'+mime[ext]}
+      if(ext==='svg')headers['Content-Security-Policy']="default-src 'none'; style-src 'unsafe-inline'; img-src data:"
+      return new Response(bytes,{headers})
     }catch{return new Response(null,{status:404})}
   })
   win=new BrowserWindow({width:1060,height:712,minWidth:720,minHeight:450,frame:false,
     icon:path.join(__dirname,'assets','szViewer.ico'),
     backgroundColor:'#101116',webPreferences:{preload:path.join(__dirname,'preload.cjs')}})
   win.removeMenu()
+  const syncPin=()=>win.webContents.send('pin-state',win.isAlwaysOnTop())
+  win.on('always-on-top-changed',syncPin)
+  win.webContents.on('did-finish-load',syncPin)
   const item=(key,accelerator)=>({
     label:t[key],accelerator,click:()=>win.webContents.send('command',key)
   })
-  const contextMenu=()=>Menu.buildFromTemplate([
+  ipcMain.handle('file-action',fileAction)
+  const contextMenu=entry=>Menu.buildFromTemplate([
     {label:t.file,submenu:[
       item('open','Ctrl+O'),
       item('folder'),
-      ...(windows?[item('defaults','Ctrl+Shift+D')]:[]),
       {type:'separator'},
+      {...item('copy','Ctrl+C'),enabled:!!entry},
+      {...item('reveal','Ctrl+E'),enabled:!!entry},
+      {...item('info','I'),enabled:!!entry},
+      {type:'separator'},
+      {...item('trash','Ctrl+Delete'),enabled:!!entry?.file},
       item('clear','Ctrl+W')
     ]},
     {label:t.view,submenu:[
@@ -145,16 +220,29 @@ app.whenReady().then(()=>{
       item('out','-'),
       item('actual','2'),
       item('fit','F'),
+      item('full','Enter'),
       {type:'separator'},
       item('rotate','R'),
-      item('full','Enter')
+      item('left','Shift+R'),
+      item('horizontal','H'),
+      item('vertical','V'),
+      {type:'separator'},
+      {...item('pin','T'),type:'checkbox',checked:win.isAlwaysOnTop()}
     ]},
     {label:t.nav,submenu:[
       item('prev','Left'),
       item('next','Right'),
+      item('first','Home'),
+      item('last','End'),
       {type:'separator'},
-      item('play','Space')
+      item('play',entry&&sprite(entry.name)?'Shift+Space':'Space')
     ]},
+    ...(entry&&sprite(entry.name)?[{label:'Aseprite',submenu:[
+      item('animPlay','Space'),item('framePrev','['),item('frameNext',']'),
+      {type:'separator'},item('pixel','P'),item('grid','B'),
+      ...[2,4,8,16].map((n,i)=>({label:n*100+'%',accelerator:String(i+3),
+        click:()=>win.webContents.send('command','zoom'+n)}))
+    ]}]:[]),
     {label:t.list,submenu:[
       item('panel','Ctrl+P'),
       item('remove','Delete')
@@ -187,14 +275,15 @@ app.whenReady().then(()=>{
       return {index:Math.max(0,items.findIndex(i=>i.file?.toLowerCase()===selected)),list:items.map((i,n)=>({name:i.name,url:'picture://set'+generation+'/'+n}))}
     }catch{return {error:'failed'}}
   })
-  ipcMain.on('action',(_,a)=>{
+  ipcMain.on('action',(_,a,url)=>{
     if(a==='exit')win.close()
     if(a==='min')win.minimize()
     if(a==='max')win.isMaximized()?win.unmaximize():win.maximize()
     if(a==='full')win.setFullScreen(!win.isFullScreen())
     if(a==='clear'){items=[];generation++;request++}
     if(a==='defaults'&&windows)defaults()
-    if(a==='menu')contextMenu().popup({window:win})
+    if(a==='pin')win.setAlwaysOnTop(!win.isAlwaysOnTop())
+    if(a==='menu')contextMenu(currentItem(url)).popup({window:win})
   })
   for(const event of ['enter-full-screen','leave-full-screen'])win.on(event,()=>win.webContents.send('command',event))
   win.webContents.once('did-finish-load',()=>{ready=true;receive([])})

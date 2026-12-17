@@ -10,9 +10,17 @@ An Electron image viewer for Windows. The image list and keyboard shortcuts are 
 
 ## Getting started
 
-Double-click `start.cmd` if dependencies are installed. For a fresh checkout, install Node.js and npm, then run `npm ci` followed by `npm start`.
+Double-click `start.cmd` if dependencies are installed. For a fresh checkout, install Node.js 22.12+ and npm, then run `npm ci` followed by `npm start`.
 
-Drop images, a folder, or a ZIP or CBZ archive into the window. Supported formats are JPG, JPEG, PNG, GIF, WebP, BMP, AVIF and ICO. Folders are scanned one level only. Archives can be up to 512 MB, with each image under 100 MB.
+Drop images, a folder, or a ZIP or CBZ archive into the window. Supported formats are JPG, JPEG, PNG, GIF, WebP, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, ASE and ASEPRITE. Folders are scanned one level only. Archives can be up to 512 MB, with each image under 100 MB.
+
+TIFF displays the first image. PSD uses the saved composite without layer editing. TIFF and PSD previews support up to 50 megapixels.
+
+## Aseprite
+
+Visible layers are composited and played at the original frame durations. **Space** plays or pauses, **[ / ]** steps through frames, and **Shift+Space** toggles the file slideshow.
+
+Use **P** for pixel smoothing, **B** for the transparency grid and **3 / 4 / 5 / 6** for 2×, 4×, 8× and 16× zoom. Tilemaps are skipped and some special blend modes use normal blending.
 
 ## Language
 
@@ -26,8 +34,15 @@ Drop images, a folder, or a ZIP or CBZ archive into the window. Supported format
 - Scroll to zoom and drag to pan. **1 / 2 / 3** sets 50%, 100% or 200%. **F** fits the image to the window. **R** rotates 90° clockwise.
 - **Space** starts or pauses a slideshow with a three-second interval. **Enter** or a double-click toggles full screen.
 
+- **Home / End** jumps to the first or last image. **T** toggles always on top.
+- **Shift+R** rotates left. **H / V** flips horizontally or vertically. **Ctrl+C** copies the full image with these changes, leaving the original intact.
+- **I** shows dimensions, file size and available EXIF data. **Ctrl+E** reveals the image or its archive in Explorer.
+- **Delete** removes a list entry. **Ctrl+Delete** moves the original to the Recycle Bin after confirmation. Images inside archives cannot be deleted.
+
 ## Windows file associations
 
-At startup, szViewer registers for the eight image extensions above for the current user. ZIP and CBZ associations are unchanged. **Right-click → File → Windows default apps** or press **Ctrl+Shift+D**. Find szViewer and select it for each extension you want. Choosing **Later** in the prompt suppresses reminders until the next launch.
+At startup, szViewer registers for the 15 image extensions above for the current user. ZIP and CBZ associations are unchanged. Press **Ctrl+Shift+D** to open Windows default apps. Find szViewer and select it for each extension you want. Choosing **Later** in the prompt suppresses reminders until the next launch.
 
 Double-clicking an associated image in Explorer opens it in the existing window. Development settings are stored in `.runtime/profile`. If you move the project, run `start.cmd` from the new location to update the registered Electron path.
+
+This app was developed with the help of AI.

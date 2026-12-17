@@ -2,7 +2,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' picture:; style-src 'self' 'unsafe-inline'">
 <title>szViewer</title><link rel="stylesheet" href="style.css">
 <body>
-<header><b><img src="assets/szViewer.png" width="23" height="23" alt="">szViewer</b><span id="title"></span><button id="help" data-icon="circle-help"></button><button id="min" data-icon="minus"></button><button id="max" data-icon="square"></button><button id="exit" data-icon="x"></button></header>
+<header><b><img src="assets/szViewer.png" width="23" height="23" alt=""><span id="appName">szViewer</span></b><span id="title"></span><button id="help" data-icon="circle-help"></button><button id="pin" data-icon="pin" aria-pressed="false"></button><button id="min" data-icon="minus"></button><button id="max" data-icon="square"></button><button id="exit" data-icon="x"></button></header>
 <main><section>
 <div id="welcome">
 <svg viewBox="0 0 240 150" width="236" aria-hidden="true">
@@ -16,12 +16,24 @@
 </g><path fill="#dbd2ff" d="M207 12l3 9 9 3-9 3-3 9-3-9-9-3 9-3zM22 80l2 6 6 2-6 2-2 6-2-6-6-2 6-2z"/><g fill="white"><circle cx="74" cy="42" r="1.4"/><circle cx="108" cy="59" r="1"/><circle cx="120" cy="37" r="1.5"/></g></svg>
 <h1></h1><p></p>
 <div class="buttons"><button id="open" data-icon="image-plus"></button><button id="folder" data-icon="folder-open"></button></div></div>
-<img id="photo" draggable="false" hidden><output hidden></output></section>
+<img id="photo" crossorigin="anonymous" draggable="false" hidden><canvas id="sprite" hidden></canvas><output hidden></output></section>
 <aside hidden><div id="grip"></div><div class="row"><span id="listTitle"></span><span id="count"></span><button id="hide" data-icon="x"></button></div><label><input type="checkbox" checked> <span id="autoLabel"></span></label><div id="list"></div></aside></main>
+<div id="animation" hidden>
+  <button id="framePrev" data-icon="step-back"></button>
+  <button id="animPlay" data-icon="pause"></button>
+  <button id="frameNext" data-icon="step-forward"></button>
+  <span id="frameCount"></span>
+  <input id="timeline" type="range" min="0" value="0">
+  <span id="duration"></span><i></i>
+  <button id="pixel" data-icon="grid-3x3"></button>
+  <button id="grid" data-icon="blend"></button>
+  <select id="magnify"><option value="0"></option><option>100%</option><option>200%</option><option>400%</option><option>800%</option><option>1600%</option></select>
+</div>
 <footer>
 <div><button id="browse" data-icon="folder-open"></button><span id="pos">0 / 0</span><span id="size"></span></div>
 <div><button id="prev" data-icon="skip-back"></button><button id="play" data-icon="play"></button><button id="next" data-icon="skip-forward"></button></div>
 <div><button id="out" data-icon="minus"></button><button id="actual">100%</button><button id="in" data-icon="plus"></button><button id="fit" data-icon="scan"></button><button id="rotate" data-icon="rotate-cw"></button><i></i><button id="full" data-icon="maximize"></button><button id="panel" data-icon="list"></button></div>
 </footer>
 <dialog><h2></h2><div id="shortcuts"></div><button id="ok"></button></dialog>
+<dialog id="details"><h2></h2><dl></dl><form method="dialog"><button id="done"></button></form></dialog>
 <script src="viewer.js"></script></body></html>

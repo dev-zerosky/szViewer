@@ -35,7 +35,7 @@
  <rect x="8" y="8" width="240" height="240" rx="56" stroke="#027dff" stroke-width="4" fill="none" filter="url(#glow)"/>
  <path d="M8 85V61Q10 10 62 9H194Q242 11 247 56" fill="none" stroke="url(#shine)" stroke-width="2"/>
  <path d="M10 200Q19 247 64 247H192Q238 247 246 200" fill="none" stroke="#06bbff" stroke-width="2"/>
- <g transform="translate(128 128) scale(.9) translate(-128 -128)">
+ <g transform="translate(128 128) scale(.81) translate(-128 -128)">
  <use href="#photo" fill="#0576ff" stroke="#158eff" stroke-width="5" filter="url(#glow)" opacity=".68"/>
  <g clip-path="url(#crop)">
   <use href="#photo" fill="url(#sky)"/>

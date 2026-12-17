@@ -7,7 +7,7 @@ const vpk=path.resolve('.runtime/vpk/vpk.exe')
 if(!fs.existsSync(vpk))throw Error('Run npm run setup:vpk first')
 execFileSync(vpk,[
   'pack','--packId',productName,'--packTitle',productName,'--packAuthors',author,
-  '--packVersion',version,'--packDir',path.resolve('dist/win-unpacked'),
+  '--packVersion',version,'--packDir',path.resolve('dist',productName+'-win32-x64'),
   '--mainExe',productName+'.exe','--runtime','win-x64','--channel','win',
   '--icon',path.resolve('assets/szViewer.ico'),
   '--outputDir',output,'--noPortable'

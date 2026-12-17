@@ -52,7 +52,8 @@ jobs:
       - name: Check release privacy before building
         run: node scripts/check-release.cjs
       - run: npm ci
-      - run: node --test tests/associations.test.cjs tests/release-notes.test.cjs
+      - run: npm audit --audit-level=low
+      - run: node --test tests/associations.test.cjs tests/release-notes.test.cjs tests/aseprite.test.cjs
       - run: npm run setup:vpk
       - name: Fetch previous stable package for delta updates
         shell: pwsh
