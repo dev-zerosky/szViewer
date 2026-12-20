@@ -8,7 +8,7 @@ const {preview}=require('./preview.cjs')
 const mime={
   jpg:'jpeg',jpeg:'jpeg',png:'png',webp:'webp',gif:'gif',bmp:'bmp',avif:'avif',
   ico:'x-icon',svg:'svg+xml',apng:'apng',tiff:'png',tif:'png',psd:'png',
-  ase:'png',aseprite:'png'
+  ase:'png',aseprite:'png',tga:'png',dds:'png'
 }
 const extensions=Object.keys(mime)
 const archive=p=>/\.(cbz|zip)$/i.test(p)
@@ -209,8 +209,10 @@ app.whenReady().then(()=>{
     try{
       if(url.hostname!=='set'+generation||!item) throw Error()
       const ext=path.extname(item.name).slice(1).toLowerCase()
-      const bytes=['tif','tiff','psd','ase','aseprite'].includes(ext)
-        ?await preview(item,ext,readItem,()=>currentItem(req.url)===item)
+      const channel=url.searchParams.get('channel')||''
+      if(channel&&!['R','G','B','A','RGB'].includes(channel))throw Error()
+      const bytes=['tif','tiff','psd','ase','aseprite','dds','tga'].includes(ext)
+        ?await preview(item,ext,readItem,()=>currentItem(req.url.split('?')[0])===item,channel)
         :await readItem(item)
       const headers={'Access-Control-Allow-Origin':'null','Content-Type':'image/'+mime[ext]}
       if(ext==='svg')headers['Content-Security-Policy']="default-src 'none'; style-src 'unsafe-inline'; img-src data:"
@@ -228,7 +230,7 @@ app.whenReady().then(()=>{
     label:t[key],accelerator,click:()=>win.webContents.send('command',key)
   })
   ipcMain.handle('file-action',fileAction)
-  const contextMenu=(entry,animated)=>Menu.buildFromTemplate([
+  const contextMenu=(entry,animated,channel)=>Menu.buildFromTemplate([
     {label:t.file,submenu:[
       item('open','Ctrl+O'),
       item('folder'),
@@ -246,6 +248,12 @@ app.whenReady().then(()=>{
       item('actual','2'),
       item('fit','F'),
       item('full','Enter'),
+      item('reading','Ctrl+M'),
+      {label:t.channels,enabled:!!entry,submenu:['RGBA','RGB','R','G','B','A'].map(value=>({
+        label:value==='RGB'?'RGB ('+t.ignoreAlpha+')':value,
+        type:'radio',checked:value===channel,
+        click:()=>win.webContents.send('command','channels',value)
+      }))},
       {type:'separator'},
       item('rotate','R'),
       item('left','Shift+R'),
@@ -297,10 +305,17 @@ app.whenReady().then(()=>{
       generation++
       suggestDefault(paths[0]).catch(console.error)
       const selected=path.resolve(paths[0]).toLowerCase()
-      return {index:Math.max(0,items.findIndex(i=>i.file?.toLowerCase()===selected)),list:items.map((i,n)=>({name:i.name,url:'picture://set'+generation+'/'+n}))}
+      const direct=items.findIndex(i=>i.file&&path.resolve(i.file).toLowerCase()===selected)
+      const group=direct<0?selected:path.dirname(selected)
+      const book=paths.length===1&&(direct<0||auto)
+        ?require('node:crypto').createHash('sha256').update(group).digest('hex'):null
+      return {book,resume:direct<0,index:Math.max(0,direct),list:items.map((i,n)=>({
+        name:i.name,url:'picture://set'+generation+'/'+n,
+        bookmark:book?require('node:crypto').createHash('sha256').update(book+i.name).digest('hex'):null
+      }))}
     }catch{return {error:'failed'}}
   })
-  ipcMain.on('action',(_,a,url,animated)=>{
+  ipcMain.on('action',(_,a,url,animated,channel)=>{
     if(a==='exit')win.close()
     if(a==='min')win.minimize()
     if(a==='max')win.isMaximized()?win.unmaximize():win.maximize()
@@ -310,7 +325,7 @@ app.whenReady().then(()=>{
     if(a==='pin')win.setAlwaysOnTop(!win.isAlwaysOnTop())
     if(a==='menu'){
       const entry=currentItem(url)
-      contextMenu(entry,entry&&animated===true).popup({window:win})
+      contextMenu(entry,entry&&animated===true,channel).popup({window:win})
     }
   })
   for(const event of ['enter-full-screen','leave-full-screen'])win.on(event,()=>win.webContents.send('command',event))

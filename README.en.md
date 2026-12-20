@@ -12,9 +12,24 @@ An Electron image viewer for Windows. The image list and keyboard shortcuts are 
 
 Double-click `start.cmd` if dependencies are installed. For a fresh checkout, install Node.js 22.12+ and npm, then run `npm ci` followed by `npm start`.
 
-Drop images, a folder, or a ZIP or CBZ archive into the window. Supported formats are JPG, JPEG, PNG, GIF, WebP, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, ASE and ASEPRITE. Folders are scanned one level only. Archives can be up to 512 MB, with each image under 100 MB.
+Drop images, a folder, or a ZIP or CBZ archive into the window. Supported formats are JPG, JPEG, PNG, GIF, WebP, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, TGA, DDS, ASE and ASEPRITE. Folders are scanned one level only. Archives can be up to 512 MB, with each image under 100 MB.
 
 TIFF displays the first image. PSD uses the saved composite without layer editing. TIFF and PSD previews support up to 50 megapixels.
+
+## Textures and channels
+
+TGA supports true color, grayscale, palettes and RLE. DDS supports common uncompressed RGB and RGBA layouts, BC1–BC5 and BC7. The viewer shows the top mip of the first face. BC6H is unsupported. Both formats have a 50-megapixel preview limit.
+
+Choose a channel from the context menu under **View → Color channels** or press **C** to cycle. **RGBA** shows the original and **RGB** ignores alpha. **R / G / B / A** show individual values in grayscale. In A, black is transparent and white is opaque. **Ctrl+C** copies the selected image’s current channel and frame.
+
+## Reading settings
+
+Use the book button or **Ctrl+M**. Single-page view, adjacent image preloading and reading history are enabled by default.
+
+- In **Two pages**, navigate by pairs. Click or tap a page to select it. A purple line marks the active page.
+- In **Continuous**, scroll vertically with the wheel or a finger. Zoom with **Ctrl+wheel** or a pinch.
+- In single and two-page views, you can keep zoom and position or choose fade and slide transitions.
+- Reopening a folder, ZIP or CBZ restores the last image. Opening a specific file takes priority. Turning off position memory clears the saved history.
 
 ## Touch gestures
 

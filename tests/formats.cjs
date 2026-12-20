@@ -30,6 +30,7 @@ const animated=Buffer.concat([
   control(1),chunk('fdAT',uint(2),frame(0)),chunk('IEND')
 ])
 const tiff=Buffer.from(require('utif').encodeImage(data,width,height))
+const {dds,tga,bc7}=require('./texture-fixtures.cjs')
 function gif(count){
   const frames=['00','01'].slice(0,count).map((color,i)=>
     '21f90400'+(i?'1e':'14')+'0000002c0000000001000100000202'+(i?'4c':'44')+'0100')
@@ -56,7 +57,9 @@ function webp(frames){
 const samples={
   '1.svg':Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="18" height="12"><rect width="18" height="12" fill="white"/></svg>'),
   '2.apng':animated,'3.TIF':tiff,'4.tiff':tiff,
-  '5.psd':require('ag-psd').writePsdBuffer({width,height,imageData:{width,height,data}})
+  '5.psd':require('ag-psd').writePsdBuffer({width,height,imageData:{width,height,data}}),
+  '6.TGA':tga(2,32,width,height,Buffer.alloc(width*height*4,Buffer.of(17,64,200,0)),40),
+  '7.dds':dds(98,Buffer.alloc(Math.ceil(width/4)*Math.ceil(height/4)*16,bc7),width,height)
 }
 const archive=path.resolve('.runtime/formats.cbz')
 const zip=new Zip()
@@ -73,11 +76,24 @@ app.once('browser-window-created',(_,win)=>{
       console.log('Electron',process.versions.electron)
       for(const target of [folder,archive]){
         await run('openFiles('+JSON.stringify([target])+')')
-        assert.equal(await run('files.length'),5)
+        assert.equal(await run('files.length'),Object.keys(samples).length)
         for(const [i,name] of Object.keys(samples).entries()){
           await run('show('+i+')')
           assert.deepEqual(await run('[files[index].name,dimensions().width,dimensions().height,!!animation]'),[name,width,height,name==='2.apng'])
           assert(await run('snapshot().then(bytes=>bytes.length>0)'))
+          const pixel=async channel=>{
+            await run('setChannel('+JSON.stringify(channel)+')')
+            const png=await run('snapshot().then(bytes=>Array.from(bytes))')
+            return [...require('pngjs').PNG.sync.read(Buffer.from(png)).data.slice(0,4)]
+          }
+          if(name==='6.TGA'){
+            assert.deepEqual(await pixel('RGB'),[200,64,17,255])
+            for(const [c,v] of Object.entries({R:200,G:64,B:17,A:0}))
+              assert.deepEqual(await pixel(c),[v,v,v,255])
+          }
+          if(name==='7.dds')assert.deepEqual(await pixel('R'),[254,254,254,255])
+          if(name==='2.apng')assert.deepEqual(await pixel('A'),[255,255,255,255])
+          await run('setChannel("RGBA")')
           console.log('PASS',path.basename(target),name)
         }
       }
@@ -108,6 +124,19 @@ app.once('browser-window-created',(_,win)=>{
           await run('command("frameNext")')
           assert.deepEqual(await run('[frame,timeline.value,animation.duration]'),[1,'1',name.endsWith('png')?200:300])
           assert(await run('spriteCanvas.getContext("2d").getImageData(0,0,1,1).data[0]<15'))
+          await run('setChannel("A")')
+          const point=await run(`new Promise(resolve=>{
+            zoom(16)
+            requestAnimationFrame(()=>requestAnimationFrame(()=>{
+              const r=surface().getBoundingClientRect()
+              resolve({x:Math.floor(r.left+r.width/2),y:Math.floor(r.top+r.height/2),width:1,height:1})
+            }))
+          })`)
+          const screen=await win.webContents.capturePage(point)
+          assert(screen.toBitmap()[0]>245,'alpha on screen')
+          const alpha=await run('snapshot().then(bytes=>Array.from(bytes))')
+          assert.deepEqual([...require('pngjs').PNG.sync.read(Buffer.from(alpha)).data.slice(0,4)],[255,255,255,255])
+          await run('setChannel("RGBA")')
           await run('command("framePrev")')
           assert.equal(await run('frame'),0)
           await run('for(const n of [1,0,1]){timeline.value=n;timeline.dispatchEvent(new Event("input"))}')
@@ -140,6 +169,17 @@ app.once('browser-window-created',(_,win)=>{
       }
       await run('openFiles('+JSON.stringify([folder])+').then(()=>pic.decode())')
       assert(await run('!animation && !tick && id("animation").hidden'))
+      for(const layout of ['spread','strip']){
+        await run('options.layout='+JSON.stringify(layout)+';rebuild(1)')
+        assert(await run('animation.count===2&&page.parentElement.dataset.index==="1"&&!spriteCanvas.hidden'))
+        await run('playback(false);renderFrame(0)')
+        await run('command("frameNext")')
+        assert(await run('frame===1&&!tick&&spriteCanvas.getContext("2d").getImageData(0,0,1,1).data[0]===0'))
+        await run('show(0)')
+        assert(await run('!animation&&!pic.hidden&&page.parentElement.dataset.index==="0"'))
+        console.log('PASS animation in',layout)
+      }
+      await run('command("clear")')
       app.exit(0)
     }catch(e){console.error(e);app.exit(1)}
   })

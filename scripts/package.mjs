@@ -9,7 +9,7 @@ const [output]=await packager({
   icon:path.resolve('assets/szViewer.ico'),
   asar:{unpack:'**/*.node'},
   ignore:[
-    /^\/(?!node_modules(?:\/|$)|assets(?:\/|$)|locales(?:\/|$)|(?:aseprite|associations|main|preload|preview|updates)\.cjs$|viewer\.js$|index\.html$|style\.css$|package\.json$|LICENSE$)/,
+    /^\/(?!node_modules(?:\/|$)|assets(?:\/|$)|locales(?:\/|$)|(?:aseprite|associations|main|preload|preview|textures|updates)\.cjs$|viewer\.js$|index\.html$|style\.css$|package\.json$|LICENSE$)/,
     /^\/node_modules\/velopack\/lib\/native\/(?!velopack_nodeffi_win_x64_msvc\.node$)/,
     /^\/node_modules\/lucide-static\/(?:font|sprite|dist|icons-.*)(?:\/|$)/
   ]

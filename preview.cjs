@@ -35,12 +35,22 @@ function psd(buffer){
   return imageData
 }
 
-function convert(ext,buffer){
+async function convert(ext,buffer,channel){
   if(ext==='animation')return require('./aseprite.cjs').decode(buffer)
   let image
   if(ext==='ase'||ext==='aseprite'){
     const {width,height,frames}=require('./aseprite.cjs').decode(buffer,true)
     image={width,height,data:frames[0].data}
+  }else if(ext==='dds'||ext==='tga'){
+    image=await require('./textures.cjs')[ext](new Uint8Array(buffer))
+    // Extract before PNG compositing so fully transparent texels retain their RGB.
+    if(channel){
+      const c='RGBA'.indexOf(channel),pixels=image.data
+      for(let i=0;i<pixels.length;i+=4){
+        if(c>=0&&channel.length===1)pixels[i]=pixels[i+1]=pixels[i+2]=pixels[i+c]
+        pixels[i+3]=255
+      }
+    }
   }else image=ext==='psd'?psd(buffer):tiff(buffer)
   const {width,height,data}=image
   if(data.length!==width*height*4)throw Error('Incomplete preview')
@@ -48,23 +58,23 @@ function convert(ext,buffer){
 }
 
 if(!isMainThread){
-  const result=convert(workerData.ext,workerData.buffer)
-  parentPort.postMessage(result)
+  convert(workerData.ext,workerData.buffer,workerData.channel).then(result=>parentPort.postMessage(result))
 }
 
 // Serialize large conversions and share simultaneous thumbnail and viewer requests.
 let tail=Promise.resolve()
-const thumbnails=new WeakMap(),animations=new WeakMap()
-function preview(item,ext,read,isCurrent){
-  const pending=ext==='animation'?animations:thumbnails
-  if(pending.has(item))return pending.get(item)
+const jobs=new WeakMap()
+function preview(item,ext,read,isCurrent,channel=''){
+  if(!jobs.has(item))jobs.set(item,new Map())
+  const pending=jobs.get(item),key=ext+':'+channel
+  if(pending.has(key))return pending.get(key)
   const job=tail.then(async()=>{
     if(!isCurrent())throw Error('Expired preview')
     const bytes=await read(item)
     const buffer=bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)
     return new Promise((resolve,reject)=>{
       const worker=new Worker(__filename,{
-        workerData:{ext,buffer},transferList:[buffer],resourceLimits:{maxOldGenerationSizeMb:384}
+        workerData:{ext,buffer,channel},transferList:[buffer],resourceLimits:{maxOldGenerationSizeMb:384}
       })
       const timeout=setTimeout(()=>worker.terminate(),30000)
       worker.once('message',resolve)
@@ -75,8 +85,8 @@ function preview(item,ext,read,isCurrent){
       })
     })
   })
-  pending.set(item,job)
-  tail=job.catch(()=>{}).finally(()=>pending.delete(item))
+  pending.set(key,job)
+  tail=job.catch(()=>{}).finally(()=>pending.delete(key))
   return job
 }
 module.exports={preview}

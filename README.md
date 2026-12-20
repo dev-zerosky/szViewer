@@ -10,9 +10,24 @@ Windows용 Electron 이미지 뷰어입니다. [szPlayer](https://github.com/dev
 
 의존성이 설치된 환경에서는 `start.cmd`를 더블클릭합니다. 새로 설치할 때는 Node.js 22.12+와 npm으로 `npm ci` 후 `npm start`를 실행합니다.
 
-이미지나 폴더, ZIP 또는 CBZ를 창에 놓으세요. JPG, JPEG, PNG, GIF, WebP, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, ASE, ASEPRITE를 지원합니다. 일반 폴더는 바로 아래 파일만 읽습니다. 압축 파일은 최대 512MB이며 내부 이미지 한 장당 100MB 미만이어야 합니다.
+이미지나 폴더, ZIP 또는 CBZ를 창에 놓으세요. JPG, JPEG, PNG, GIF, WebP, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, TGA, DDS, ASE, ASEPRITE를 지원합니다. 일반 폴더는 바로 아래 파일만 읽습니다. 압축 파일은 최대 512MB이며 내부 이미지 한 장당 100MB 미만이어야 합니다.
 
 TIFF는 첫 번째 이미지를, PSD는 파일에 저장된 합성 이미지를 표시합니다. 레이어 편집은 지원하지 않습니다. TIFF와 PSD 미리보기는 5천만 화소까지 지원합니다.
+
+## 텍스처와 채널 보기
+
+TGA는 트루컬러, 흑백, 색상표 및 RLE 압축을 지원합니다. DDS는 일반적인 비압축 RGB·RGBA와 BC1~BC5, BC7을 지원합니다. 밉맵이나 여러 면이 있으면 첫 번째 면의 가장 큰 이미지를 표시합니다. BC6H는 지원하지 않습니다. 두 형식의 미리보기는 최대 5천만 화소입니다.
+
+우클릭 → **보기 → 색상 채널**에서 채널을 선택하거나 **C**를 눌러 전환합니다. **RGBA**는 원본, **RGB**는 알파를 무시한 색상입니다. **R / G / B / A**는 채널 값을 검정에서 흰색으로 표시합니다. A에서 검정은 완전 투명, 흰색은 완전 불투명입니다. **Ctrl+C**로 선택한 이미지의 현재 채널과 프레임을 복사합니다.
+
+## 감상 설정
+
+하단의 책 버튼이나 **Ctrl+M**으로 감상 설정을 엽니다. 기본은 한 장 보기이며, 이전·다음 이미지 미리 읽기와 마지막 위치 기억은 켜져 있습니다.
+
+- **두 페이지**에서는 두 장씩 넘깁니다. 조작할 페이지를 클릭하거나 탭하면 아래쪽에 보라색 표시가 나타납니다.
+- **연속 스크롤**에서는 휠이나 손가락으로 위아래로 이동하고 **Ctrl+휠** 또는 두 손가락으로 확대·축소합니다.
+- 한 장과 두 페이지 보기에서는 확대 배율과 이동 위치를 유지하거나 페이드·슬라이드 전환 효과를 선택할 수 있습니다.
+- 폴더와 ZIP·CBZ를 다시 열면 마지막으로 본 이미지를 복원합니다. 파일을 직접 열면 해당 파일이 우선합니다. 마지막 위치 기억을 끄면 저장된 기록이 지워집니다.
 
 ## 터치 제스처
 
@@ -49,7 +64,7 @@ F1로 단축키를 확인합니다. Ctrl+P로 목록을 열어 같은 폴더 자
 
 ## Windows 이미지 연결
 
-앱을 시작하면 현재 사용자의 Windows 기본 앱 목록에 szViewer와 JPG, JPEG, PNG, WebP, GIF, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, ASE, ASEPRITE를 등록합니다. ZIP과 CBZ의 연결은 변경하지 않습니다.
+앱을 시작하면 현재 사용자의 Windows 기본 앱 목록에 szViewer와 JPG, JPEG, PNG, WebP, GIF, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, TGA, DDS, ASE, ASEPRITE를 등록합니다. ZIP과 CBZ의 연결은 변경하지 않습니다.
 
 Ctrl+Shift+D로 Windows 기본 앱 설정을 열고 원하는 확장자에 szViewer를 선택합니다. Windows에서 전체 기본 앱 목록이 열리면 szViewer를 검색하세요. 미연결 이미지를 열 때 나오는 안내에서 ‘나중에’를 선택하면 앱을 다시 시작할 때까지 안내를 생략합니다.
 

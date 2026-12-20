@@ -7,9 +7,166 @@ let flipX=1,flipY=1
 const spriteCanvas=id('sprite'),timeline=id('timeline'),magnify=id('magnify')
 let animation=null,frame=0,tick=null,revision=0
 const surface=()=>animation?spriteCanvas:pic
+const channelModes=['RGBA','RGB','R','G','B','A']
+let channel='RGBA'
+const texture=file=>/\.(dds|tga)$/i.test(file?.name||'')
+function channelFilter(){
+  return channel==='RGBA'||texture(files[index])?'none':'url(#isolate'+channel+')'
+}
+async function setChannel(value){
+  if(loading||!files.length)return
+  const previous=channel
+  channel=value
+  if(texture(files[index])&&value!==previous){
+    const request=revision
+    loading=true
+    try{
+      const next=pending=imageFor(files[index],value)
+      await next.decode()
+      if(request!==revision)return
+      next.id='photo'
+      pic.replaceWith(next)
+      pic=next
+      draw()
+    }catch{
+      if(request===revision){channel=previous;message(t.decode)}
+    }finally{
+      if(request===revision){pending=null;loading=false}
+    }
+  }
+  surface().style.filter=channelFilter()
+}
 const dimensions=()=>animation||{width:pic.naturalWidth,height:pic.naturalHeight}
+const page=id('page'),pages=id('pages'),preferences=id('preferences')
+const settings=preferences.querySelector('form').elements
+const options={layout:'single',effect:'none',preload:true,remember:true,retain:false}
+let book=null,spreadStart=-1,stripZoom=1,scrollTimer
+const cache=new Map()
+for(const key of Object.keys(options)){
+  const value=localStorage.getItem('reading.'+key)
+  if(value===null)continue
+  if(typeof options[key]==='boolean')options[key]=value==='true'
+  else if(key==='layout'&&['single','spread','strip'].includes(value))options.layout=value
+  else if(key==='effect'&&['none','fade','slide'].includes(value))options.effect=value
+}
+function readingSettings(){
+  slideshow(false)
+  preferences.returnValue=''
+  for(const [key,value] of Object.entries(options))
+    settings[key][typeof value==='boolean'?'checked':'value']=value
+  preferences.showModal()
+}
+preferences.onclose=()=>{
+  if(preferences.returnValue!=='save')return
+  const before=options.layout
+  for(const [key,value] of Object.entries(options)){
+    options[key]=settings[key][typeof value==='boolean'?'checked':'value']
+    localStorage.setItem('reading.'+key,options[key])
+  }
+  if(!options.remember)localStorage.removeItem('positions')
+  else remember()
+  if(before!==options.layout){
+    fit=true
+    stripZoom=1
+    x=y=0
+    rebuild(index)
+  }
+  else preload()
+}
+function positions(){
+  try{
+    const history=JSON.parse(localStorage.positions||'[]')
+    if(Array.isArray(history))return history.filter(Array.isArray)
+  }catch{}
+  return []
+}
+function remember(){
+  if(!options.remember||!book||!files[index])return
+  const recent=positions().filter(([key])=>key!==book).slice(0,99)
+  localStorage.positions=JSON.stringify([[book,files[index].bookmark],...recent])
+}
+function imageFor(file,channel='RGBA'){
+  const image=new Image()
+  image.crossOrigin='anonymous'
+  image.draggable=false
+  image.src=file.url+(texture(file)&&channel!=='RGBA'?'?channel='+channel:'')
+  return image
+}
+function preload(){
+  const wanted=new Set()
+  if(options.preload&&files.length>1&&options.layout!=='strip'){
+    for(const step of [-1,1]){
+      const file=files[destination(step)]
+      if(file&&file!==files[index])wanted.add(file)
+    }
+  }
+  for(const [file,image] of cache)if(!wanted.has(file)){
+    image.removeAttribute('src')
+    cache.delete(file)
+  }
+  for(const file of wanted)if(!cache.has(file)){
+    const image=imageFor(file)
+    cache.set(file,image)
+    image.decode().catch(()=>{if(cache.get(file)===image)cache.delete(file)})
+  }
+}
+function destination(step){
+  if(options.layout==='spread'){
+    const count=Math.ceil(files.length/2)
+    return 2*((Math.floor(index/2)+step+count)%count)
+  }
+  return (index+step+files.length)%files.length
+}
+function leaf(file,i){
+  const box=document.createElement('div'),image=new Image()
+  box.className='leaf'
+  box.dataset.index=i
+  image.loading='lazy'
+  image.alt=file.name
+  image.onload=()=>{if(!box.contains(page))box.style.setProperty('--ratio',image.naturalWidth+'/'+image.naturalHeight)}
+  image.src=file.url
+  box.append(image)
+  box.onclick=()=>{if(index!==i)show(i,true)}
+  return box
+}
+function mountPage(){
+  page.hidden=false
+  if(options.layout==='single')return
+  const spread=options.layout==='spread'
+  const start=spread?index-index%2:0
+  if(spread&&spreadStart!==start){
+    spreadStart=start
+    pages.replaceChildren(...files.slice(start,start+2).map((f,i)=>leaf(f,start+i)))
+  }
+  const old=page.parentElement
+  if(old.classList.contains('leaf')){
+    const img=old.firstElementChild
+    if(img.naturalWidth)old.style.setProperty('--ratio',img.naturalWidth+'/'+img.naturalHeight)
+  }
+  pages.children[index-start].append(page)
+}
+let autoScroll=null
+function alignPage(){
+  pages.scrollTop=page.parentElement.offsetTop
+  autoScroll=pages.scrollTop
+}
+pages.onscroll=()=>{
+  clearTimeout(scrollTimer)
+  if(options.layout!=='strip')return
+  if(autoScroll===pages.scrollTop)return
+  autoScroll=null
+  scrollTimer=setTimeout(()=>{
+    if(!files.length||options.layout!=='strip')return
+    if(loading||gesture)return pages.onscroll()
+    const rect=pages.getBoundingClientRect()
+    const edge=pages.scrollTop<1?1:pages.scrollTop+pages.clientHeight>=pages.scrollHeight-1?rect.height-6:rect.height/2
+    const el=document.elementFromPoint(rect.left+rect.width/2,rect.top+edge)?.closest('.leaf')
+    if(el&&Number(el.dataset.index)!==index)show(Number(el.dataset.index),true)
+  },120)
+}
 function translate(data){
   t=data.t
+  preferences.querySelectorAll('[data-label]').forEach(el=>el.textContent=t[el.dataset.label])
   document.documentElement.lang=data.locale
   $('h1').textContent=t.welcome
   $('#welcome p').textContent=t.hint
@@ -28,7 +185,8 @@ function translate(data){
   })
   const rows=[
     ['Ctrl+O / Ctrl+W',t.open+' / '+t.clear],
-    ['Ctrl+P',t.list],['Ctrl+Shift+D',t.defaults],
+    ['Ctrl+P',t.list],['Ctrl+M',t.reading],['Ctrl+Shift+D',t.defaults],
+    ['C',t.channels+' · RGBA / RGB / R / G / B / A'],
     ['Ctrl+C',t.copy],['Ctrl+E',t.reveal],['I',t.info],['T',t.pin],
     ['Home / End',t.first+' / '+t.last],
     ['H / V',t.horizontal+' / '+t.vertical],['Shift+R',t.left],
@@ -177,7 +335,6 @@ function displaySprite(result){
   id('size').textContent=result.width+' × '+result.height
   spriteOptions()
   renderFrame(0)
-  draw()
   playback(true)
   if(result.partial)message(t.partial)
 }
@@ -185,18 +342,25 @@ timeline.oninput=()=>{playback(false);renderFrame(Number(timeline.value))}
 magnify.onchange=()=>{if(magnify.selectedIndex)zoom(parseInt(magnify.value)/100);magnify.blur()}
 function fitScale(){
   const {width,height}=dimensions()
-  return angle%180?Math.min(1,stage.clientWidth/height,stage.clientHeight/width)
-    :Math.min(1,stage.clientWidth/width,stage.clientHeight/height)
+  if(options.layout==='strip')return pages.clientWidth/(angle%180?height:width)
+  return angle%180?Math.min(1,page.clientWidth/height,page.clientHeight/width)
+    :Math.min(1,page.clientWidth/width,page.clientHeight/height)
 }
 function draw(){
   const {width,height}=dimensions()
   if(!width)return
   const flip=angle%180!==0
   const w=flip?height:width,h=flip?width:height
-  if(fit)scale=fitScale()
+  if(options.layout==='strip'){
+    if(fit)stripZoom=1
+    pages.style.setProperty('--width',stripZoom*100+'%')
+    page.parentElement.style.setProperty('--ratio',w+'/'+h)
+    scale=fitScale()*stripZoom
+    x=y=0
+  }else if(fit)scale=fitScale()
   const clamp=(v,n)=>Math.sign(v)*Math.min(Math.abs(v),Math.max(0,n/2))
-  x=clamp(x,w*scale-stage.clientWidth)
-  y=clamp(y,h*scale-stage.clientHeight)
+  x=clamp(x,w*scale-page.clientWidth)
+  y=clamp(y,h*scale-page.clientHeight)
   surface().style.transform='translate('+x+'px,'+y+'px) scale('+flipX*scale+','+flipY*scale+') rotate('+angle+'deg)'
   id('actual').textContent=+(scale*100).toFixed(1)+'%'
   if(animation){
@@ -208,6 +372,17 @@ function draw(){
 new ResizeObserver(draw).observe(stage)
 function zoom(s,a=0,b=0){
   if(!dimensions().width)return
+  if(options.layout==='strip'){
+    const old=stripZoom
+    stripZoom=Math.max(.1,Math.min(8,s/fitScale()))
+    fit=stripZoom===1
+    const ratio=stripZoom/old
+    const left=pages.scrollLeft,top=pages.scrollTop
+    draw()
+    pages.scrollLeft=(left+a+pages.clientWidth/2)*ratio-a-pages.clientWidth/2
+    pages.scrollTop=(top+b+pages.clientHeight/2)*ratio-b-pages.clientHeight/2
+    return
+  }
   fit=false
   s=Math.max(.001,Math.min(32,s))
   x=a+(x-a)*s/scale
@@ -217,10 +392,10 @@ function zoom(s,a=0,b=0){
 }
 function slideshow(start){
   clearInterval(timer)
-  timer=start&&files.length>1?setInterval(()=>show(index+1),3000):null
+  timer=start&&files.length>1?setInterval(()=>command('next'),3000):null
   icon(id('play'),timer?'pause':'play')
 }
-function resetView(){
+function resetView(keep=false){
   cancelTouch()
   playback(false)
   animation?.decoder?.close()
@@ -230,16 +405,18 @@ function resetView(){
   stage.classList.remove('checker')
   id('play').title=t.play+' (Space)'
   id('play').setAttribute('aria-label',id('play').title)
-  x=y=angle=0
+  angle=0
+  if(!keep){x=y=0;fit=true}
   flipX=flipY=1
-  fit=true
   id('size').textContent=''
   id('actual').textContent='100%'
   pic.hidden=true
   pic.removeAttribute('src')
 }
-async function show(n){
+async function show(n,scroll=false){
   const request=++revision
+  const previous=index
+  const keep=!surface().hidden&&(options.retain||options.layout==='strip')
   if(pending)pending.removeAttribute('src')
   pending=null
   const len=files.length
@@ -247,12 +424,14 @@ async function show(n){
   id('welcome').hidden=!!len
   stage.classList.toggle('loaded',!!len)
   id('title').textContent=files[index]?.name||''
-  id('pos').textContent=(len?index+1:0)+' / '+len
+  const pair=options.layout==='spread'&&len>1
+  const start=index-index%2
+  id('pos').textContent=(pair&&start+1<len?(start+1)+'–'+(start+2):len?index+1:0)+' / '+len
   id('count').textContent=len
   for(const k of ['prev','next','play','rotate','in','out','fit','actual'])
-    id(k).disabled=len<(['prev','next','play'].includes(k)?2:1)
+    id(k).disabled=len<(['prev','next','play'].includes(k)?(pair?3:2):1)
   loading=!!len
-  if(!len)return resetView()
+  if(!len){page.hidden=true;return resetView()}
   list.querySelector('.on')?.classList.remove('on')
   const row=list.children[index]
   row.classList.add('on')
@@ -263,30 +442,48 @@ async function show(n){
     const result=/\.(aseprite|ase|gif|webp|a?png)$/i.test(file.name)?await loadAnimation(file,request):null
     if(request!==revision)return
     if(result){
-      resetView()
+      resetView(keep)
       displaySprite(result)
     }else{
-      const next=pending=new Image()
-      next.crossOrigin='anonymous'
-      next.draggable=false
-      next.src=file.url
+      const next=pending=texture(file)&&channel!=='RGBA'?imageFor(file,channel):cache.get(file)||imageFor(file)
+      cache.delete(file)
       await next.decode()
       if(request!==revision)return
-      resetView()
+      resetView(keep)
       next.id='photo'
       pic.replaceWith(next)
       pic=next
       id('size').textContent=pic.naturalWidth+' × '+pic.naturalHeight
-      draw()
+    }
+    mountPage()
+    surface().style.filter=channelFilter()
+    draw()
+    if(!scroll&&options.layout==='strip')alignPage()
+    remember()
+    preload()
+    if(!scroll&&previous!==index&&options.layout!=='strip'&&options.effect!=='none'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      const from=options.effect==='slide'?{transform:'translateX('+(index>previous?1:-1)*36+'px)',opacity:.6}:{opacity:.2}
+      page.getAnimations().forEach(a=>a.cancel())
+      page.animate([from,{transform:'none',opacity:1}],{duration:170,easing:'ease-out'})
     }
   }catch{
-    if(request===revision){resetView();message(t.decode)}
+    if(request===revision){resetView();page.hidden=true;message(t.decode)}
   }finally{
     if(request===revision){pending=null;loading=false}
   }
 }
 function rebuild(n){
   slideshow(false)
+  clearTimeout(scrollTimer)
+  stage.insertBefore(page,pages.nextSibling)
+  spreadStart=-1
+  autoScroll=null
+  id('reading').classList.toggle('on',options.layout!=='single')
+  pages.className=options.layout
+  pages.hidden=!files.length||options.layout==='single'
+  pages.replaceChildren(...(options.layout==='strip'?files.map(leaf):[]))
+  pages.scrollTop=pages.scrollLeft=0
+  if(!files.length)preload()
   list.replaceChildren(...files.map(({name,url},i)=>{
     const row=document.createElement('button'),thumb=new Image(),label=document.createElement('span')
     thumb.loading='lazy'
@@ -303,7 +500,10 @@ async function openFiles(source){
   if(!result)return
   if(result.error)return message(t[result.error])
   files=result.list
-  return rebuild(result.index)
+  book=result.book
+  const saved=options.remember&&result.resume&&book&&positions().find(([key])=>key===book)
+  const last=saved?files.findIndex(f=>f.bookmark===saved[1]):-1
+  return rebuild(last>=0?last:result.index)
 }
 function showInfo(file,result){
   const ex=result.exif||{}
@@ -339,6 +539,7 @@ async function snapshot(){
   canvas.width=sideways?height:width
   canvas.height=sideways?width:height
   const ctx=canvas.getContext('2d')
+  ctx.filter=channelFilter()
   ctx.translate(canvas.width/2,canvas.height/2)
   ctx.scale(flipX,flipY)
   ctx.rotate(angle*Math.PI/180)
@@ -364,8 +565,10 @@ async function fileCommand(key){
     }
   }catch{message(t.actionError)}
 }
-function command(k){
+function command(k,value){
   switch(k){
+    case 'reading':return readingSettings()
+    case 'channels':return setChannel(value??channelModes[(channelModes.indexOf(channel)+1)%channelModes.length])
     case 'pixel':case 'grid':
       if(animation){localStorage[k]=localStorage[k]==='false';spriteOptions()}
       break
@@ -375,7 +578,7 @@ function command(k){
     case 'animPlay':if(animation)playback(!tick);break
     case 'zoom2':case 'zoom4':case 'zoom8':case 'zoom16':zoom(Number(k.slice(4)));break
     case 'copy':case 'info':case 'reveal':case 'trash':return fileCommand(k)
-    case 'menu':return viewer.action('menu',files[index]?.url,!!animation&&!loading)
+    case 'menu':return viewer.action('menu',files[index]?.url,!!animation&&!loading,channel)
     case 'open':case 'browse':return openFiles('file')
     case 'folder':return openFiles('folder')
     case 'panel':case 'hide':
@@ -389,8 +592,9 @@ function command(k){
       rebuild(Math.max(0,Math.min(index,files.length-1)))
       if(!files.length)viewer.action('clear')
       break
-    case 'prev':show(index-1);break
-    case 'next':show(index+1);break
+    case 'prev':case 'next':
+      if(files.length>(options.layout==='spread'?2:1))return show(destination(k==='next'?1:-1))
+      break
     case 'first':show(0);break
     case 'last':show(files.length-1);break
     case 'play':slideshow(!timer);break
@@ -400,7 +604,10 @@ function command(k){
       draw();break
     case 'horizontal':flipX*=-1;draw();break
     case 'vertical':flipY*=-1;draw();break
-    case 'fit':fit=true;x=y=0;draw();break
+    case 'fit':
+      if(options.layout==='strip'&&dimensions().width)zoom(fitScale())
+      else{fit=true;x=y=0;draw()}
+      break
     case 'actual':zoom(1);break
     case 'in':zoom(scale*1.25);break
     case 'out':zoom(scale/1.25);break
@@ -414,7 +621,7 @@ function command(k){
 viewer.listen(command)
 viewer.onPin(pinned=>id('pin').setAttribute('aria-pressed',String(pinned)))
 viewer.onFiles(openFiles)
-document.querySelectorAll('button:not(#done)').forEach(btn=>btn.onclick=()=>command(btn.id))
+document.querySelectorAll('button[id]:not(#done)').forEach(btn=>btn.onclick=()=>command(btn.id))
 window.oncontextmenu=e=>{e.preventDefault();if(!$('dialog[open]'))command('menu')}
 window.onkeydown=e=>{
   if($('dialog[open]')||e.altKey||e.metaKey)return
@@ -432,6 +639,7 @@ window.onkeydown=e=>{
     return
   }
   if(e.target===auto&&key===' ')return
+  if(!e.ctrlKey&&key==='c'){e.preventDefault();return command('channels')}
   if(e.target===magnify||e.target===timeline&&key.startsWith('arrow'))return
   if(!e.ctrlKey&&animation&&!e.shiftKey){
     const action={' ':'animPlay','[':'framePrev',']':'frameNext',p:'pixel',b:'grid'}[key]
@@ -439,15 +647,20 @@ window.onkeydown=e=>{
   }
   if(!e.ctrlKey&&['1','2','3','4','5','6'].includes(key))return zoom(2**(Number(key)-2))
   if(key==='delete'&&(e.repeat||e.shiftKey))return
-  const action=e.ctrlKey?{o:'open',p:'panel',w:'clear',c:'copy',e:'reveal',delete:'trash'}[key]:
+  const action=e.ctrlKey?{o:'open',m:'reading',p:'panel',w:'clear',c:'copy',e:'reveal',delete:'trash'}[key]:
     {home:'first',end:'last',h:'horizontal',v:'vertical',t:'pin',i:'info',
       arrowleft:'prev',arrowright:'next',pageup:'prev',pagedown:'next',' ':'play',enter:'full',f:'fit',r:e.shiftKey?'left':'rotate',delete:'remove',f1:'help','+':'in','=':'in','-':'out'}[key]
   if(action){e.preventDefault();command(action)}
 }
 stage.ondblclick=e=>{if(!e.sourceCapabilities?.firesTouchEvents&&!e.target.closest('button'))command('full')}
-stage.onwheel=e=>zoom(scale*(e.deltaY<0?1.15:1/1.15),e.clientX-stage.clientWidth/2,e.clientY-stage.getBoundingClientRect().top-stage.clientHeight/2)
+stage.onwheel=e=>{
+  if(options.layout==='strip'&&!e.ctrlKey)return
+  e.preventDefault()
+  const rect=(options.layout==='strip'?pages:page).getBoundingClientRect()
+  zoom(scale*(e.deltaY<0?1.15:1/1.15),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2)
+}
 stage.onpointerdown=e=>{
-  if(e.pointerType==='touch'||e.button||surface().hidden)return
+  if(e.pointerType==='touch'||e.button||surface().hidden||!page.contains(e.target)||options.layout==='strip')return
   stage.setPointerCapture(e.pointerId)
   drag=[e.clientX-x,e.clientY-y]
 }
@@ -456,14 +669,14 @@ stage.onlostpointercapture=e=>{if(e.pointerType!=='touch')drag=null}
 let gesture,lastTap
 function cancelTouch(){gesture=lastTap=null}
 function touchPoint(a,b=a){
-  const rect=stage.getBoundingClientRect()
+  const rect=(options.layout==='strip'?pages:page).getBoundingClientRect()
   return {cx:(a.clientX+b.clientX-rect.left-rect.right)/2,
     cy:(a.clientY+b.clientY-rect.top-rect.bottom)/2,
     span:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)}
 }
 function beginTouch(touches,multi){
   const p=touchPoint(...touches)
-  gesture={...p,x,y,scale,multi,moved:false,pan:scale>fitScale(),time:performance.now()}
+  gesture={...p,x,y,scale,multi,moved:false,pan:scale>fitScale(),time:performance.now(),top:pages.scrollTop,left:pages.scrollLeft}
   if(multi)lastTap=null
 }
 stage.addEventListener('touchstart',e=>{
@@ -471,6 +684,7 @@ stage.addEventListener('touchstart',e=>{
   e.preventDefault()
   if(e.touches.length>2||e.targetTouches.length!==e.touches.length)return cancelTouch()
   beginTouch(e.targetTouches,e.touches.length===2)
+  gesture.slot=e.target.closest('.leaf')
 },{passive:false})
 stage.addEventListener('touchmove',e=>{
   const g=gesture
@@ -478,6 +692,11 @@ stage.addEventListener('touchmove',e=>{
   const p=touchPoint(...e.targetTouches)
   const dx=p.cx-g.cx,dy=p.cy-g.cy
   if(Math.hypot(dx,dy)>10)g.moved=true
+  if(options.layout==='strip'){
+    if(e.targetTouches.length===2)zoom(g.scale*p.span/Math.max(1,g.span),p.cx,p.cy)
+    else if(g.moved){pages.scrollTop=g.top-dy;pages.scrollLeft=g.left-dx}
+    return
+  }
   if(e.targetTouches.length===2){
     // Keep the same image point under the moving midpoint of the fingers.
     const minimum=fitScale()
@@ -504,11 +723,12 @@ stage.addEventListener('touchend',e=>{
   const previous=lastTap
   lastTap=null
   if(!g.moved&&Math.hypot(dx,dy)<=10&&now-g.time<300){
+    if(g.slot&&Number(g.slot.dataset.index)!==index)return show(Number(g.slot.dataset.index),true)
     if(previous&&now-previous.time<350&&Math.hypot(cx-previous.cx,cy-previous.cy)<32){
       if(g.pan)command('fit')
       else zoom(Math.max(1,fitScale()*2),cx,cy)
     }else lastTap={cx,cy,time:now}
-  }else if(!g.pan&&files.length>1&&Math.abs(dx)>=56&&Math.abs(dx)>1.5*Math.abs(dy)){
+  }else if(options.layout!=='strip'&&!g.pan&&files.length>1&&Math.abs(dx)>=56&&Math.abs(dx)>1.5*Math.abs(dy)){
     command(dx<0?'next':'prev')
   }
 })
