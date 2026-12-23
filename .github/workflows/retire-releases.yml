@@ -1,0 +1,25 @@
+name: Retire published szViewer releases
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/retire-releases.yml']
+permissions:
+  contents: write
+jobs:
+  retire:
+    if: github.repository == 'dev-zerosky/szViewer'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Remove four published releases without deleting their Git tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for spec in 485282859:v0.1.3 485867290:v0.1.4 486467289:v0.1.5 489860908:v0.1.6; do
+            url="repos/dev-zerosky/szViewer/releases/${spec%:*}"
+            tag="${spec#*:}"
+            test "$(gh api "$url" --jq .tag_name)" = "$tag"
+            gh api --method DELETE "$url"
+            echo "Removed $tag release"
+          done
+          test "$(gh api repos/dev-zerosky/szViewer/releases --jq length)" = 0
