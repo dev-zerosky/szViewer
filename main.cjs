@@ -1,15 +1,11 @@
 const {app,BrowserWindow,ipcMain,dialog,Menu,protocol,shell,clipboard,nativeImage}=require('electron')
 // Chromium localizes native accelerator names. App labels use our own locale.
 if(process.platform==='win32')app.commandLine.appendSwitch('lang','en-US')
+const {productName}=require('./package.json')
 const associations=require('./associations.cjs')
-const updates=require('./updates.cjs')
 const path=require('node:path'), fs=require('node:fs/promises'), Zip=require('adm-zip')
 const {preview}=require('./preview.cjs')
-const mime={
-  jpg:'jpeg',jpeg:'jpeg',png:'png',webp:'webp',gif:'gif',bmp:'bmp',avif:'avif',
-  ico:'x-icon',svg:'svg+xml',apng:'apng',tiff:'png',tif:'png',psd:'png',
-  ase:'png',aseprite:'png',tga:'png',dds:'png'
-}
+const mime=require('./formats.cjs')
 const extensions=Object.keys(mime)
 const archive=p=>/\.(cbz|zip)$/i.test(p)
 const image=p=>extensions.includes(path.extname(p).slice(1).toLowerCase())
@@ -25,9 +21,11 @@ const sort=(a,b)=>a.localeCompare(b,locale,{numeric:true})
 let win, items=[], generation=0
 const normal=app.isPackaged||app.getAppPath()===__dirname
 const windows=normal&&process.platform==='win32'&&!app.commandLine.hasSwitch('no-register')
-if(app.isPackaged&&process.platform==='win32')updates.initialize(extensions)
 if(!app.isPackaged&&!app.commandLine.hasSwitch('user-data-dir'))
   app.setPath('userData',path.join(__dirname,'.runtime','profile'))
+// Keep the profile used by existing desktop installations after the rename.
+if(app.isPackaged&&!process.windowsStore&&!app.commandLine.hasSwitch('user-data-dir'))
+  app.setPath('userData',path.join(app.getPath('appData'),'szViewer'))
 let pending=[],ready=false,registration,asked=false
 function receive(paths){
   if(paths.length)pending=paths
@@ -59,20 +57,24 @@ function registerImages(){
   }
   return registration
 }
+async function openDonation(){
+  try{await shell.openExternal('https://ko-fi.com/devzerosky')}
+  catch{dialog.showErrorBox(productName,t.donateError)}
+}
 async function defaults(){
   asked=true
-  if(!windows||!await registerImages()){
-    dialog.showErrorBox('szViewer',t.regError)
+  if(!windows||(!process.windowsStore&&!await registerImages())){
+    dialog.showErrorBox(productName,t.regError)
     return
   }
   try{
-    await shell.openExternal('ms-settings:defaultapps?registeredAppUser=szViewer')
+    await shell.openExternal(process.windowsStore?'ms-settings:defaultapps':'ms-settings:defaultapps?registeredAppUser=szViewer')
   }catch{
-    dialog.showErrorBox('szViewer',t.settingsError)
+    dialog.showErrorBox(productName,t.settingsError)
   }
 }
 async function suggestDefault(file){
-  if(!windows||asked||!image(file))return
+  if(!windows||process.windowsStore||asked||!image(file))return
   const ext=path.extname(file).toLowerCase()
   if(!await registerImages())return
   const connected=await associations.isDefault(ext)
@@ -184,7 +186,6 @@ async function collect(paths,auto){
   return result.sort((a,b)=>sort(a.name,b.name))
 }
 app.whenReady().then(()=>{
-  if(windows&&app.isPackaged)updates.start(app)
   const profile=app.getPath('userData')
   const preference=path.join(profile,'language.txt')
   let saved
@@ -192,7 +193,7 @@ app.whenReady().then(()=>{
   const first=(app.getPreferredSystemLanguages()[0]||'en').split('-')[0]
   const system=first==='zh'?'zh-CN':first
   setLanguage(Object.hasOwn(names,saved)?saved:Object.hasOwn(names,system)?system:'en')
-  const translations=()=>({locale,t,version:app.getVersion()})
+  const translations=()=>({locale,t,productName,version:app.getVersion()})
   ipcMain.on('translations',event=>{event.returnValue=translations()})
   function select(code){
     setLanguage(code)
@@ -200,9 +201,9 @@ app.whenReady().then(()=>{
     try{
       mkdirSync(profile,{recursive:true})
       writeFileSync(preference,code)
-    }catch{dialog.showErrorBox('szViewer',t.saveError)}
+    }catch{dialog.showErrorBox(productName,t.saveError)}
   }
-  if(windows)registerImages()
+  if(windows&&!process.windowsStore)registerImages()
   protocol.handle('picture',async req=>{
     const url=new URL(req.url)
     const item=items[Number(url.pathname.slice(1))]
@@ -283,7 +284,11 @@ app.whenReady().then(()=>{
     {label:t.language,submenu:Object.entries(names).map(([code,label])=>({
       label,type:'radio',checked:locale===code,click:()=>select(code)
     }))},
-    {label:t.support,submenu:[item('help','F1')]}
+    {label:t.support,submenu:[
+      item('help','F1'),
+      {type:'separator'},
+      item('donate')
+    ]}
   ])
   win.webContents.setWindowOpenHandler(()=>({action:'deny'}))
   win.webContents.on('will-navigate',e=>e.preventDefault())
@@ -321,6 +326,7 @@ app.whenReady().then(()=>{
     if(a==='max')win.isMaximized()?win.unmaximize():win.maximize()
     if(a==='full')win.setFullScreen(!win.isFullScreen())
     if(a==='clear'){items=[];generation++;request++}
+    if(a==='openDonation')openDonation()
     if(a==='defaults'&&windows)defaults()
     if(a==='pin')win.setAlwaysOnTop(!win.isAlwaysOnTop())
     if(a==='menu'){

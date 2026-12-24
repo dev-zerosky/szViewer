@@ -4,7 +4,6 @@ const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).replaceAll('\r',
 const areas=[
   [/^assets\/szViewer\./,'앱 아이콘을 변경했습니다.','Updated the app icon.'],
   [/^associations\.cjs$/,'Windows 파일 연결 처리를 변경했습니다.','Updated Windows file association handling.'],
-  [/^updates\.cjs$/,'자동 업데이트 처리를 변경했습니다.','Updated automatic update handling.'],
   [/^locales\//,'화면에 표시되는 번역을 수정했습니다.','Revised interface translations.'],
   [/^(index\.html|style\.css)$/,'이미지 뷰어의 화면 구성을 변경했습니다.','Updated the viewer layout.'],
   [/^viewer\.js$/,'이미지 뷰어의 조작 방식을 변경했습니다.','Updated viewer controls.'],

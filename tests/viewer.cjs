@@ -23,6 +23,8 @@ clipboard.writeImage=image=>{copied=image.getSize()}
 shell.showItemInFolder=p=>{revealed=p}
 shell.trashItem=async p=>{trashed=p}
 dialog.showMessageBox=async()=>({response:confirm?1:0})
+let externalURL
+shell.openExternal=async url=>{externalURL=url}
 Menu.prototype.popup=function(){menu=this}
 app.once('browser-window-created',(_,win)=>{
   win.webContents.on('console-message',e=>console.log(e.message))
@@ -32,15 +34,44 @@ app.once('browser-window-created',(_,win)=>{
     const key=(key,opts={})=>run('window.dispatchEvent(new KeyboardEvent("keydown",'+JSON.stringify({key,...opts})+'))')
     try{
       if(process.platform==='win32')assert.match(app.getLocale(),/^en(-US)?$/i)
+      assert(await run('document.title===id("appName").textContent&&document.title==="szImageViewer "+initial.version'))
       console.log('Native locale:',app.getLocale(),'UI:',await run('document.documentElement.lang'))
       await run('localStorage.removeItem("positions");Object.assign(options,{layout:"single",effect:"none",retain:false,remember:true,preload:true})')
+      assert(await run('id("donate").offsetHeight>0&&!id("donate").textContent&&id("donate").title===t.donate'))
+      await run('id("donate").click();viewer.translations()')
+      assert(await run('id("donation").open&&id("donationTitle").textContent===t.supportTitle&&id("donationText").textContent===t.supportText&&$("#donation img").naturalWidth>0'))
+      assert.equal(externalURL,undefined)
+      assert(await run('$("#donation form button").dataset.icon==="x"&&$("#donation form button").ariaLabel===t.exit'))
+      await run('$("#donation form button").click();viewer.translations()')
+      assert(await run('!id("donation").open'))
+      await run('id("donate").click()')
+      win.webContents.sendInputEvent({type:'keyDown',keyCode:'Escape'})
+      win.webContents.sendInputEvent({type:'keyUp',keyCode:'Escape'})
+      await run('new Promise(resolve=>requestAnimationFrame(()=>resolve(true)))')
+      assert(await run('!id("donation").open'))
+      assert.equal(externalURL,undefined)
       await open(dir)
+      assert(await run('id("donate").offsetHeight>0&&id("donate").nextElementSibling===id("help")'))
+      await run('command("enter-full-screen")')
+      assert(await run('id("help").offsetHeight===0&&id("donate").offsetHeight===0'))
+      await run('command("leave-full-screen")')
+      assert(await run('id("donate").offsetHeight>0&&id("help").offsetHeight>0'))
       const channelItems=async()=>{
         await run('command("menu");viewer.translations()')
         return menu.items[1].submenu.items.find(i=>i.submenu?.items[0]?.label==='RGBA').submenu.items
       }
       assert(await run('!id("channels")'))
       const modes=await channelItems()
+      const label=await run('t.donate')
+      assert(await run('getComputedStyle($("#donate svg")).stroke==="rgb(255, 158, 188)"&&id("donate").ariaLabel===t.donate'))
+      const donate=menu.items.at(-1).submenu.items.find(i=>i.label===label)
+      assert(donate)
+      await donate.click()
+      assert(await run('id("donation").open&&id("koFi").textContent===t.supportAction'))
+      assert.equal(externalURL,undefined)
+      await run('id("koFi").click();viewer.translations()')
+      assert(await run('!id("donation").open'))
+      assert.equal(externalURL,'https://ko-fi.com/devzerosky')
       assert(modes[0].checked)
       modes[5].click()
       assert.equal(await run('channel'),'A')

@@ -1,10 +1,6 @@
-# szViewer
+# szImageViewer
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
-
-## Installation and updates
-
-Run the [Windows x64 installer](https://github.com/dev-zerosky/szViewer/releases/latest/download/szViewerSetup.exe). Velopack installations check GitHub for stable releases on startup and every four hours. Downloaded updates take effect on the next launch. Development and unpacked builds do not auto-update.
 
 An Electron image viewer for Windows. The image list and keyboard shortcuts are inspired by [szPlayer](https://github.com/dev-zerosky/szPlayer).
 
@@ -45,7 +41,7 @@ Use **P** for pixel smoothing, **B** for the transparency grid and **3 / 4 / 5 /
 
 ## Language
 
-**Right-click → Language** and choose Korean, English, Japanese or Simplified Chinese. The interface changes immediately, keeps your current image open and remembers your choice. On first launch, szViewer uses the first preferred Windows language. All Chinese variants use Simplified Chinese. Other unsupported languages fall back to English.
+**Right-click → Language** and choose Korean, English, Japanese or Simplified Chinese. The interface changes immediately, keeps your current image open and remembers your choice. On first launch, szImageViewer uses the first preferred Windows language. All Chinese variants use Simplified Chinese. Other unsupported languages fall back to English.
 
 ## Controls
 
@@ -62,7 +58,7 @@ Use **P** for pixel smoothing, **B** for the transparency grid and **3 / 4 / 5 /
 
 ## Windows file associations
 
-At startup, szViewer registers for the 15 image extensions above for the current user. ZIP and CBZ associations are unchanged. Press **Ctrl+Shift+D** to open Windows default apps. Find szViewer and select it for each extension you want. Choosing **Later** in the prompt suppresses reminders until the next launch.
+The Microsoft Store package registers supported image formats at installation. ZIP and CBZ associations stay unchanged. Press **Ctrl+Shift+D** to open Windows default apps and choose szImageViewer for the image types you want.
 
 Double-clicking an associated image in Explorer opens it in the existing window. Development settings are stored in `.runtime/profile`. If you move the project, run `start.cmd` from the new location to update the registered Electron path.
 

@@ -1,6 +1,8 @@
 const path=require('node:path')
 const {promisify}=require('node:util')
 const execute=promisify(require('node:child_process').execFile)
+const {productName}=require('./package.json')
+// Keep the registered IDs stable for existing Windows file associations.
 const progId='szViewer.Image'
 const capabilities='Software\\szViewer\\Capabilities'
 const classes='Software\\Classes\\'+progId
@@ -8,10 +10,10 @@ const classes='Software\\Classes\\'+progId
 function registration(exe,project,extensions){
   const command='"'+exe+'"'+(project?' "'+project+'"':'')+' -- "%1"'
   const values=[
-    [classes,'','szViewer Image'],
-    [classes+'\\Application','ApplicationName','szViewer'],
+    [classes,'',productName+' Image'],
+    [classes+'\\Application','ApplicationName',productName],
     [classes+'\\shell\\open\\command','',command],
-    [capabilities,'ApplicationName','szViewer'],
+    [capabilities,'ApplicationName',productName],
     [capabilities,'ApplicationDescription','Image viewer for '+extensions.join(', ')]
   ]
   for(const ext of extensions){
@@ -38,28 +40,11 @@ async function isDefault(ext,run=reg){
     try{
       const {stdout}=await run(['query',base+'\\'+key,'/v','ProgId'])
       const choice=stdout.match(/^\s*ProgId\s+REG_SZ\s+(.+?)\s*$/im)?.[1]
-      if(choice)return [progId,'Applications\\szViewer.exe'].some(id=>id.toLowerCase()===choice.toLowerCase())
+      if(choice)return [progId,'Applications\\'+productName+'.exe','Applications\\szViewer.exe'].some(id=>id.toLowerCase()===choice.toLowerCase())
     }catch{
       // Older Windows versions only have UserChoice.
     }
   }
   return null
 }
-// Velopack exits as soon as the uninstall callback returns.
-function unregister(exe,extensions){
-  const run=args=>require('node:child_process').execFileSync(
-    path.join(process.env.SystemRoot,'System32','reg.exe'),args,{windowsHide:true,encoding:'utf8'})
-  let stdout
-  const command='HKCU\\'+classes+'\\shell\\open\\command'
-  try{stdout=run(['query',command,'/ve'])}catch{return}
-  if(!stdout.toLowerCase().includes('"'+exe.toLowerCase()+'" -- "%1"'))return
-  const entries=[
-    ['Software\\RegisteredApplications','szViewer'],
-    ...extensions.map(ext=>['Software\\Classes\\.'+ext+'\\OpenWithProgids',progId]),
-    [capabilities],[classes]
-  ]
-  for(const [key,name] of entries){
-    try{run(['delete','HKCU\\'+key,...(name?['/v',name]:[]),'/f'])}catch(e){console.warn(e.message)}
-  }
-}
-module.exports={registration,register,isDefault,unregister}
+module.exports={registration,register,isDefault}

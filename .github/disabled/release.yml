@@ -1,3 +1,4 @@
+# Build releases only in GitHub Actions. Run privacy checks before pushing and verify published files locally.
 name: Windows Velopack release
 on:
   push:
@@ -69,12 +70,22 @@ jobs:
             if ($LASTEXITCODE) { throw 'Cannot inspect previous release' }
             if ($files -contains 'releases.win.json') {
               $dir = "dist/velopack/${{ steps.version.outputs.number }}"
-              gh release download $previous --pattern '*-full.nupkg' --dir $dir
+              $name = "szViewer-$($previous.Substring(1))-full.nupkg"
+              $metadata = gh api "repos/$env:GITHUB_REPOSITORY/releases/tags/$previous" | ConvertFrom-Json
+              $digest = ($metadata.assets | Where-Object name -CEQ $name).digest
+              if ($LASTEXITCODE -or $digest -notmatch '^sha256:[0-9a-f]{64}$') { throw 'Missing previous package digest' }
+              gh release download $previous --pattern $name --dir $dir
+              if ($LASTEXITCODE -or "sha256:$((Get-FileHash -LiteralPath (Join-Path $dir $name) -Algorithm SHA256).Hash)" -ne $digest) {
+                throw 'Previous package integrity check failed'
+              }
             }
           }
       - run: npm run dist:win
       - name: Include bilingual notes in the scanned build
         run: Copy-Item release-notes.md dist/velopack/${{ steps.version.outputs.number }}/release-notes.md
+      - name: Scan installer, update packages and application with Microsoft Defender
+        shell: pwsh
+        run: ./scripts/scan-release.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: velopack

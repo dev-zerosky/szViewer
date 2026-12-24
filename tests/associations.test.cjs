@@ -16,6 +16,7 @@ test('latest association takes priority even when the legacy value conflicts',as
 test('legacy and Open With associations are recognized',async()=>{
   assert.equal(await isDefault('.jpg',choices(null,'SZVIEWER.IMAGE')),true)
   assert.equal(await isDefault('.png',choices('Applications\\szViewer.exe')),true)
+  assert.equal(await isDefault('.png',choices('Applications\\szImageViewer.exe')),true)
 })
 test('a missing or unreadable choice is unknown',async()=>{
   assert.equal(await isDefault('.jpg',choices()),null)

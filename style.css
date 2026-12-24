@@ -22,6 +22,10 @@ section{align-items:center;justify-content:center;overflow:hidden;background:rad
 section.loaded{background:#0c0d10;touch-action:none}
 section.drag{outline:2px dashed #ae97ff;outline-offset:-12px}
 #welcome{text-align:center}
+#donate svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.85;stroke-linecap:round;stroke-linejoin:round;color:#ff9ebc;pointer-events:none}
+#donate:hover,#donate:focus-visible{color:#ff9ebc}
+#donate:hover svg,#donate:focus-visible svg{fill:currentColor}
+@media(max-height:510px){#welcome>svg{height:100px}}
 h1{font-size:23px;letter-spacing:-.8px;margin:14px 0 9px}
 p{color:#a8a9ba;margin:0 0 26px}
 .buttons{gap:10px;justify-content:center}
@@ -88,5 +92,15 @@ dialog{max-height:90vh;overflow:auto}
 #details dt{color:#bcb6d6}
 #details dd{margin:0;overflow-wrap:anywhere;user-select:text}
 #done{margin:18px 0 0 auto;padding:0 22px;background:#ae97ff;color:#171228}
+#donation{width:min(430px,92vw);text-align:center;padding:32px 28px 24px}
+#donation form{position:absolute;right:10px;top:8px}
+#donation form button{width:34px;padding:0;color:#c0bfce}
+#donation img{border-radius:50%;box-shadow:0 0 0 2px #39466a,0 0 32px #426aff38}
+#donation .developer{margin:10px 0 16px;color:#b299ff;font-weight:600}
+#donation h2{font-size:20px;margin:0 0 12px}
+#donation p{line-height:1.6;text-wrap:balance;word-break:keep-all;margin:0}
+#koFi{margin:22px auto 0;padding:0 20px;height:40px;background:#ae97ff;color:#171228;font-weight:600}
+#koFi:hover{background:#c1abff}
+#donation .notice{font-size:13px;margin-top:14px}
 .full header,.full footer{display:none}
 @media(max-width:880px){#size{display:none}footer{display:flex;justify-content:space-between}}

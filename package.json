@@ -1,16 +1,20 @@
 {
-  "name": "szviewer",
-  "productName": "szViewer",
+  "name": "szimageviewer",
+  "productName": "szImageViewer",
   "author": "dev-zerosky",
   "description": "Image viewer for Windows",
   "repository": "https://github.com/dev-zerosky/szViewer.git",
-  "version": "0.1.6",
+  "version": "1.0.0",
   "main": "main.cjs",
   "scripts": {
     "postinstall": "install-electron",
     "start": "electron .",
-    "dist:win": "node scripts/package.mjs && node scripts/installer.cjs",
-    "setup:vpk": "dotnet tool install vpk --version 1.2.161 --tool-path .runtime/vpk"
+    "dist:win": "node scripts/package.mjs",
+    "setup:store": "node scripts/setup-store.cjs",
+    "dist:store": "npm run dist:win && node scripts/store.cjs",
+    "dist:store:arm64": "node scripts/package.mjs arm64 && node scripts/store.cjs --arm64",
+    "dist:store:bundle": "npm run dist:store && npm run dist:store:arm64 && node scripts/store.cjs --bundle",
+    "preview:store": "npm run dist:win && node scripts/store.cjs --preview"
   },
   "dependencies": {
     "adm-zip": "0.6.1",
@@ -19,8 +23,7 @@
     "lucide-static": "^0.468.0",
     "pngjs": "7.0.0",
     "texture2ddecoder-wasm": "1.2.6",
-    "utif": "3.1.0",
-    "velopack": "1.2.161"
+    "utif": "3.1.0"
   },
   "devDependencies": {
     "@electron/packager": "20.3.1",

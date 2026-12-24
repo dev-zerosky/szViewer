@@ -1,10 +1,6 @@
-# szViewer
+# szImageViewer
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
-
-## 설치 및 자동 업데이트
-
-[최신 Windows x64 설치본](https://github.com/dev-zerosky/szViewer/releases/latest/download/szViewerSetup.exe)을 실행하세요. Velopack 설치본은 시작 후와 4시간마다 GitHub의 최신 정식 릴리스를 확인합니다. 새 버전을 내려받으면 다음 실행에 적용됩니다. 개발 실행과 압축 해제 폴더에서는 자동 업데이트가 동작하지 않습니다.
 
 Windows용 Electron 이미지 뷰어입니다. [szPlayer](https://github.com/dev-zerosky/szPlayer)의 목록과 단축키를 참고했습니다.
 
@@ -64,9 +60,7 @@ F1로 단축키를 확인합니다. Ctrl+P로 목록을 열어 같은 폴더 자
 
 ## Windows 이미지 연결
 
-앱을 시작하면 현재 사용자의 Windows 기본 앱 목록에 szViewer와 JPG, JPEG, PNG, WebP, GIF, BMP, AVIF, ICO, SVG, APNG, TIFF, TIF, PSD, TGA, DDS, ASE, ASEPRITE를 등록합니다. ZIP과 CBZ의 연결은 변경하지 않습니다.
-
-Ctrl+Shift+D로 Windows 기본 앱 설정을 열고 원하는 확장자에 szViewer를 선택합니다. Windows에서 전체 기본 앱 목록이 열리면 szViewer를 검색하세요. 미연결 이미지를 열 때 나오는 안내에서 ‘나중에’를 선택하면 앱을 다시 시작할 때까지 안내를 생략합니다.
+Microsoft Store용 패키지는 설치할 때 지원 이미지 형식을 Windows에 등록합니다. ZIP과 CBZ 연결은 변경하지 않습니다. **Ctrl+Shift+D**로 기본 앱 설정을 열어 원하는 이미지 형식에 szImageViewer를 선택하세요.
 
 연결 후 탐색기에서 이미지를 더블클릭하면 실행 중인 창에서 열립니다. 개발 버전은 프로젝트의 Electron 실행 경로를 등록하므로 폴더를 이동한 경우 새 위치에서 start.cmd를 다시 실행하세요.
 

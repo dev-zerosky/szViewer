@@ -166,7 +166,7 @@ pages.onscroll=()=>{
 }
 function translate(data){
   t=data.t
-  preferences.querySelectorAll('[data-label]').forEach(el=>el.textContent=t[el.dataset.label])
+  document.querySelectorAll('[data-label]').forEach(el=>el.textContent=t[el.dataset.label])
   document.documentElement.lang=data.locale
   $('h1').textContent=t.welcome
   $('#welcome p').textContent=t.hint
@@ -178,8 +178,8 @@ function translate(data){
   for(const key of ['open','folder','ok'])id(key).textContent=t[key]
   const hints={help:'F1',pin:'T',browse:'Ctrl+O',play:'Space',rotate:'R',panel:'Ctrl+P',full:'Enter',fit:'F',actual:'2',
     framePrev:'[',frameNext:']',animPlay:'Space',pixel:'P',grid:'B'}
-  document.querySelectorAll('button[data-icon],#actual').forEach(btn=>{
-    const key=btn.id, shortcut=hints[key]
+  document.querySelectorAll('button[data-icon],#donate,#actual').forEach(btn=>{
+    const key=btn.dataset.title||btn.id, shortcut=hints[key]
     btn.title=t[key==='browse'?'open':key]+(shortcut?' ('+shortcut+')':'')
     btn.setAttribute('aria-label',btn.title)
   })
@@ -209,7 +209,7 @@ function translate(data){
   if(animation)updateFrameLabels()
 }
 const initial=viewer.translations()
-id('appName').textContent=document.title='szViewer '+initial.version
+id('appName').textContent=document.title=initial.productName+' '+initial.version
 translate(initial)
 viewer.onLanguage(translate)
 function icon(el,name){
@@ -611,6 +611,13 @@ function command(k,value){
     case 'actual':zoom(1);break
     case 'in':zoom(scale*1.25);break
     case 'out':zoom(scale/1.25);break
+    case 'donate':if(!$('dialog[open]'))id('donation').showModal();break
+    case 'koFi':
+      if(id('donation').open){
+        id('donation').close()
+        viewer.action('openDonation')
+      }
+      break
     case 'help':$('dialog').showModal();break
     case 'ok':$('dialog').close();break
     case 'enter-full-screen':case 'leave-full-screen':

@@ -1,10 +1,6 @@
-# szViewer
+# szImageViewer
 
 [한국어](README.md) · [English](README.en.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
-
-## 安装和自动更新
-
-运行 [Windows x64 安装程序](https://github.com/dev-zerosky/szViewer/releases/latest/download/szViewerSetup.exe)。通过 Velopack 安装后，应用会在启动后及每隔 4 小时检查 GitHub 上的最新正式版本。下载的更新将在下次启动时生效。开发版和未安装的版本不会自动更新。
 
 一款基于 Electron 的 Windows 图片查看器。图片列表和快捷键的设计参考了 [szPlayer](https://github.com/dev-zerosky/szPlayer)。
 
@@ -62,7 +58,7 @@ TGA 支持真彩色、灰度、调色板和 RLE 压缩。DDS 支持常用的未�
 
 ## Windows 文件关联
 
-启动时，szViewer 会为当前用户注册为上述 15 种图片格式的候选默认应用。ZIP 和 CBZ 的关联保持不变。按 **Ctrl+Shift+D** 打开 Windows 默认应用设置，搜索 szViewer 并为所需的扩展名选择该应用。在提示中选择“稍后”，本次运行期间将不再提示。
+Microsoft Store 版本在安装时注册支持的图片格式，不更改 ZIP 和 CBZ 的关联。按 **Ctrl+Shift+D** 打开 Windows 默认应用设置，为需要的图片格式选择 szImageViewer。
 
 在文件资源管理器中双击已关联的图片，会在现有窗口中打开。开发环境的设置保存在 `.runtime/profile`。移动项目后，请在新位置运行 `start.cmd`，以更新已注册的 Electron 路径。
 
